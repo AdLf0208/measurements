@@ -985,19 +985,105 @@ No changelog entry in the package beyond the version bump: the manifest
 description still says the original "reports as text instead", which the
 drawn box superseded in 0.2.3 — left for the publishing slice to rewrite.
 
+## Slice — far-width + RANDOM in-game proof (0.2.5, 2026-12-10, SDK 11cd443)
+
+Closes the config slice's two unproven halves. The width path was already
+correct (`DrawConfig::width_at`, `src/runtime.rs`: > 48 blocks from box centre
+to camera selects `lineWidthMax`; glue `src/lib.rs` computes centre-to-camera
+distance per box). The `RANDOM` path was **not**: measuring `DrawBox::seed`
+showed its low four bits — the bits `seed % 16` reads — are almost constant
+for positive coordinates, so virtually every box resolved to `GRAY`.
+
+**Defect (TDD red first).** New test `random_box_colours_vary_between_boxes`:
+16 boxes along X resolved to only `[Gray]` (45 passed, 1 failed, exit 101;
+`evidence/measurements/farwidth/red-seed.log`).
+
+**Fix.** `DrawBox::seed` is now FNV-1a over the centre components' and
+lengths' bytes finished with Murmur3's `fmix64` avalanche, so every input bit
+reaches the low bits. Green after: the same test passes (16 boxes → ≥ 8 dyes),
+and pins the arena boxes — finished (100,64,100)→(105,64,100) resolves
+`LIGHT_BLUE`, preview (100,64,100)→(103,64,100) resolves `PINK`. Bytes changed,
+so **0.2.5**: `measurements.hmod` **34,300 B**, sha256
+`f6265c814435e34206e0befb25f878676bf1c26a47e8f7dca7dcb78e57d359bf`
+(was 0.2.4 33,650 B `bb6c9738…23fc`).
+
+**Counter.** `tools/count-colours.py` now counts all 16 dye families by
+nearest upstream colour (diffuse or text, within 15 euclidean); the saturated
+families count ~0 in the bare arena, the greyscale four match sky/stone/HUD
+and are reported but not asserted ~0. Verified against the 0.2.4 frames
+(magenta configured 7464 vs 7523 before, yellow 0).
+
+### In-game proof (offscreen, `CONFIGURED=2`: widths 2/10, both colours RANDOM)
+
+Logs and frames in `../_shared/evidence/measurements/farwidth/`. The far
+stands are over the void south of the arena floor, so the harness returns the
+player to the arena floor right after the far screenshot (the first attempt
+lost the player to a fall before the recipe leg; recorded in the log).
+
+| Leg | Command | Result | Parsed counts |
+|---|---|---|---|
+| near + mid + far + recipe | `CONFIGURED=2 launcher-game.sh run measurements --rebuild` | `PASS` + `EXIT:0` | preview pink 1568; near (10.5 blocks) light_blue 3008; mid (44.1) light_blue 490; far (52.1) light_blue 1305, every other saturated family 0 |
+| draw skipped | `SELFTEST=1 CONFIGURED=2 …` | `FAIL` + `EXIT:1` | preview pink 0, light_blue 0 |
+| far inverted | `FARWIDTH_SELFTEST=1 CONFIGURED=2 …` | `FAIL` + `EXIT:1` | far 1297 vs mid 407 — the width-2 expectation fails as required |
+| default regression | `launcher-game.sh run measurements` | `PASS` + `EXIT:0` | yellow 2372, recipe crafted 3/1/2 consumed |
+| configured regression | `CONFIGURED=1 …` | `PASS` + `EXIT:0` | magenta 7867, yellow 0, recipe crafted |
+
+Width evidence: far/mid = 1305/490 = 2.7× at 52.1 vs 44.1 blocks (assertion
+>= 1.5×; unfogged prediction ~4×, distance fog dims far cores; a width-2 far
+leg would land ~0.85×). Distance guards are asserted in the harness from
+`ctl state` positions, both sides of 48.
+
+Vision (opened with `read`, counts agree on every leg): the preview frame
+shows a thin pink A→C box with pink `1`/`4` labels and the crosshair on C;
+the near frame a thin light-blue box between the two stone blocks; the mid
+frame the arena platform edge-on with a thin light-blue bar; the far frame
+the same platform with a thick solid cyan bar where the box is (width-10
+lines merging at that size). The selftest preview is the same scene with no
+box; the default frame is the thin yellow box, the configured frame the
+thick magenta box with red `6`, blue `1`, green `1` labels.
+
+### Ladder (pin `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`, via `build-slot.sh`)
+
+`cargo +1.99.1 test --locked --offline` **46 passed**; clippy `-D warnings`
+exit 0; `cargo fmt --check` (both sources) exit 0; `cargo horizon-mod check`
+exit 0 (198 items, made for 11cd443, native + wasm32 legs);
+`check measurements.hmod` exit 0 (0.2.5, sha above); `fits … --build 11cd443…`
+exit 0 (`11cd443  made for`). Logs in `../_shared/evidence/measurements/farwidth/sdk-*.log`.
+`BUILD_LOCAL` was unset for test/clippy/fmt (forwarded); it was set scoped to
+the package `build`/`check`/`fits` steps only, because the forwarded remote
+`check` lacks the wasm32 target (config slice's recorded reason), with
+`HORIZON_SDK_BASE=ports/_shared/sdk/11cd443/channel`.
+
+Gates: `check-slice.py measurements --strict` exit 0; `check-e2e-logs.py
+measurements --strict` exit 0 (23 logs, 23 ok). One pre-existing empty log
+(`repin-11cd443/e2e-recipe-selftest.log`, 0 B) was regenerated genuinely
+(`RECIPE_SELFTEST=1` → `FAIL`/`EXIT:1`) so the gate is honest.
+
+### Coverage (updates the config slice's rows)
+
+| Family | Status |
+|---|---|
+| Upstream draw config: far width past 48 blocks | `tested` — `farwidth/e2e-farwidth-default.log` (far 1305 at 52.1 blocks vs mid width-2 490 at 44.1; inverted leg `FAIL`/`EXIT:1`) |
+| Upstream draw config: RANDOM line/text colour per box | `tested` — preview resolves pink (1568), finished light_blue (3008 near / 1305 far), every other saturated family 0; seed degeneracy fixed TDD-first |
+| Drawn box / preview / recipe | `tested` — default + configured regressions above on the 0.2.5 binary (yellow 2372 / magenta 7867; recipe 3/1/2 consumed, both runs) |
+
+No changelog entry in the package beyond the version bump and the seed fix:
+the manifest description still says the original "reports as text instead",
+which the drawn box superseded in 0.2.3 — left for the publishing slice.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
 ## Next slice
 
-Two unproven halves of the config just landed, both in the existing harness:
-(1) the far-width switch — `lineWidthMax` applies past 48 blocks
-(`DrawConfig::width_at`, unit-tested) but no in-game leg has measured a box
-that far away; (2) `RANDOM` line/text colours, resolved per box from its seed
-(unit-tested) but never seen in game. In-game assertion: a `CONFIGURED=2`
-leg writes `lineWidth = 2`, `lineWidthMax = 10`, `lineColor = "RANDOM"`,
-clicks A/B, then screenshots the box from a stand > 48 blocks from its centre
-and asserts with `count-colours.py` that exactly one dye family carries the
-box (>= 40 px, every other family at baseline) and that its pixel count
-matches the width-10 far leg within the near leg's width-2 count — with the
-inverted leg (stand at 20 blocks) counting the width-2 total. Logic tier, no
-new content; fits the existing `submit_custom_geometry` hook.
+Two finished boxes on screen at once, proving `RANDOM` picks **per box** in a
+single frame (so far each box was proven alone: preview pink, finished
+light_blue, never simultaneously). In-game assertion: in the existing arena
+make box 1 (100,64,100)→(105,64,100) (seeds `LIGHT_BLUE`) and box 2
+(100,64,100)→(100,64,105) (seeds `GREEN` — add both to the runtime pin test),
+screenshot from the near stand, and assert with `count-colours.py` that
+light_blue >= 40 **and** green >= 40 while every other saturated family
+counts < 40; the `SELFTEST=1` draw-skip leg must count both at 0
+(`FAIL`/`EXIT:1`). Logic tier, no new content, no code change expected;
+would ship as an evidence-only slice on 0.2.5.
 
 Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices

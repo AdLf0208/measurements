@@ -1,11 +1,11 @@
-# Package receipt — measurements 0.2.4
+# Package receipt — measurements 0.2.5
 
 | field | value |
 |---|---|
-| version | `0.2.4` |
+| version | `0.2.5` |
 | file | `measurements.hmod` |
-| bytes | 33,650 |
-| sha256 | `bb6c9738f1e5903396d5740f79023741acd87b15edecbb0bed743a76d2ef23fc` |
+| bytes | 34,300 |
+| sha256 | `f6265c814435e34206e0befb25f878676bf1c26a47e8f7dca7dcb78e57d359bf` |
 | source | this tag — the tree here is the source that produced the archive |
 | game | 26.3 |
 | horizon | `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be` |

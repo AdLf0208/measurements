@@ -1,17 +1,22 @@
 #!/usr/bin/env python3
 """Count colour families in a PNG screenshot and print `red=<n> green=<n> ...`.
 
-The drawn box's families (all from the upstream draw config):
-- yellow: the default line (diffuse 0xFED83D) and default text (0xFFFF00)
-  — r >= 200, g >= 170, b <= 130.
-- magenta: a configured line (diffuse 0xC74EBD) / label (0xFF00FF)
-  — r >= 150, g <= 120, b >= 140.
-- red / green / blue: the pure text colours of an XYZRGB config
-  (0xFF0000 / 0x00FF00 / 0x0000FF) — one channel dominant at >= 180.
+Each family is one vanilla dye, counted by nearest target: a pixel belongs to
+a dye when its nearest of the dye's two upstream colours (the line diffuse
+`getTextureDiffuseColor` and the label text colour `getTextColor`, see
+`runtime::Dye`) is within 15 per channel euclidean distance. Line cores land
+within a few units of the diffuse (alpha 0.95 over the scene), labels are
+exact text colours, and antialiased fringe pixels fall outside — so the
+count measures the drawn core, not the halo. The saturated dyes (orange,
+magenta, light_blue, yellow, lime, pink, cyan, purple, blue, brown, green,
+red) count ~0 in the bare End arena; the greyscale dyes (white, gray,
+light_gray, black) match sky/stone/HUD and are reported only for the record.
 
-Nothing in the offscreen End arena (stone floor, void sky, HUD) falls in the
-yellow or magenta families, so they discriminate the box from the scene. The
-bottom 15% of the frame (the held tape's own yellow texture and the hotbar)
+Field order keeps the historical `red green blue yellow magenta` first and
+puts `light_gray` before `gray` and `light_blue` before `blue`, so the
+harness's `name=<n>` sed extraction stays unambiguous.
+
+The bottom 15% of the frame (the held tape's own texture and the hotbar)
 is excluded: it counts a constant 234 yellow pixels in frames with no box.
 Standard library only; the PNG decoder is `count-red.py`'s.
 
@@ -90,7 +95,39 @@ def main(path: str) -> int:
         return 1
     channels = _channels(colour)
     pixels = _unfilter(zlib.decompress(idat), width, height, channels)
-    counts = dict.fromkeys(("red", "green", "blue", "yellow", "magenta"), 0)
+    # (field, diffuse RGB, text RGB) per dye, in `runtime::Dye` id order.
+    dyes = [
+        ("white", 0xF9FFFE, 0xFFFFFF),
+        ("orange", 0xF9801D, 0xFF681F),
+        ("magenta", 0xC74EBD, 0xFF00FF),
+        ("light_blue", 0x3AB3DA, 0x9AC0CD),
+        ("yellow", 0xFED83D, 0xFFFF00),
+        ("lime", 0x80C71F, 0xBFFF00),
+        ("pink", 0xF38BAA, 0xFF69B4),
+        ("gray", 0x474F52, 0x808080),
+        ("light_gray", 0x9D9D97, 0xD3D3D3),
+        ("cyan", 0x169C9C, 0x00FFFF),
+        ("purple", 0x8932B8, 0xA020F0),
+        ("blue", 0x3C44AA, 0x0000FF),
+        ("brown", 0x835432, 0x8B4513),
+        ("green", 0x5E7C16, 0x00FF00),
+        ("red", 0xB02E26, 0xFF0000),
+        ("black", 0x1D1D21, 0x000000),
+    ]
+    targets = []
+    for name, diffuse, text in dyes:
+        for rgb in (diffuse, text):
+            targets.append((name, (rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF))
+    # Historical field order first; `light_gray` before `gray`, `light_blue`
+    # before `blue` (see module docstring).
+    order = (
+        "red", "green", "yellow", "magenta", "white", "orange", "lime",
+        "pink", "light_gray", "gray", "light_blue", "cyan", "purple",
+        "brown", "black", "blue",
+    )
+    counts = dict.fromkeys(order, 0)
+    limit = 15 * 15
+    cache = {}
     top = int(height * 0.85)
     for y in range(top):
         row = y * width * channels
@@ -98,21 +135,21 @@ def main(path: str) -> int:
             if colour in (0,):
                 continue
             at = row + x * channels
-            r, g, b = pixels[at], pixels[at + 1], pixels[at + 2]
-            if r >= 200 and g <= 80 and b <= 80:
-                counts["red"] += 1
-            if g >= 180 and r <= 110 and b <= 110:
-                counts["green"] += 1
-            if b >= 180 and r <= 110 and g <= 110:
-                counts["blue"] += 1
-            if r >= 200 and g >= 170 and b <= 130:
-                counts["yellow"] += 1
-            if r >= 150 and g <= 120 and b >= 140:
-                counts["magenta"] += 1
-    print(
-        f"{width}x{height} red={counts['red']} green={counts['green']} "
-        f"blue={counts['blue']} yellow={counts['yellow']} magenta={counts['magenta']}"
-    )
+            key = (pixels[at] << 16) | (pixels[at + 1] << 8) | pixels[at + 2]
+            name = cache.get(key, "")
+            if name == "":
+                r, g, b = pixels[at], pixels[at + 1], pixels[at + 2]
+                best_name, best_dist = None, limit + 1
+                for cand, tr, tg, tb in targets:
+                    dist = (r - tr) ** 2 + (g - tg) ** 2 + (b - tb) ** 2
+                    if dist < best_dist:
+                        best_name, best_dist = cand, dist
+                name = best_name
+                cache[key] = name
+            if name is not None:
+                counts[name] += 1
+    fields = " ".join(f"{name}={counts[name]}" for name in order)
+    print(f"{width}x{height} {fields}")
     return 0
 
 

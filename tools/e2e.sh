@@ -35,6 +35,7 @@ SOCK=${SOCK:-/tmp/opencode/measurements-e2e.sock}
 COUNTERFACTUAL=${COUNTERFACTUAL:-0}
 SELFTEST=${SELFTEST:-0}
 CONFIGURED=${CONFIGURED:-0}
+FARWIDTH_SELFTEST=${FARWIDTH_SELFTEST:-0}
 RECIPE_SELFTEST=${RECIPE_SELFTEST:-0}
 WORLD=${WORLD:-MeasurementsE2E}
 TOOL=measurements:tape_measure
@@ -258,6 +259,22 @@ lineWidthMax = 6.0
 TOML
     echo "configured-leg config written to $GAME_DIR/config/measurements-client.toml:"
     cat "$GAME_DIR/config/measurements-client.toml"
+elif [ "$CONFIGURED" = 2 ]; then
+    # Far-width + RANDOM leg: width 2 near, width 10 past 48 blocks, and a
+    # RANDOM dye per box. textColor is RANDOM too, resolved from the same
+    # per-box seed, so the labels carry the box's own dye family instead of
+    # polluting the family counts with a second colour.
+    mkdir -p "$GAME_DIR/config"
+    cat > "$GAME_DIR/config/measurements-client.toml" <<'TOML'
+[client]
+lineColor = "RANDOM"
+textColor = "RANDOM"
+textSize = 0.02
+lineWidth = 2.0
+lineWidthMax = 10.0
+TOML
+    echo "farwidth-leg config written to $GAME_DIR/config/measurements-client.toml:"
+    cat "$GAME_DIR/config/measurements-client.toml"
 fi
 MEASUREMENTS_SELFTEST=$([ "$SELFTEST" = 1 ] && echo 1 || echo 0) \
     raw_ctl launch --game "$GAME" --world "$WORLD-vis" --seed 20261105 \
@@ -356,6 +373,14 @@ echo "action bar after point A (offscreen leg): $a_bar"
 # ---------------------------------------------------------------------------
 # Extract one family's count from a count-colours.py line.
 family_count() { echo "$2" | sed -n "s/.*$1=\([0-9][0-9]*\).*/\1/p"; }
+# Anchored extraction (start-of-field), so `blue` never matches `light_blue=`.
+field() { echo "$2" | tr ' ' '\n' | sed -n "s/^$1=\([0-9][0-9]*\)$/\1/p"; }
+# Euclidean distance from the player's feet to the finished box centre
+# (103, 64.5, 100.5); the eye adds ~1.6 in Y, far inside the 48 margin here.
+centre_dist() {
+    ctl state | jq -r '.player.position | @tsv' | awk -F '\t' \
+        '{dx=$1-103.0; dy=$2-64.5; dz=$3-100.5; printf "%.1f", sqrt(dx*dx+dy*dy+dz*dz)}'
+}
 
 PREVIEW_PNG=${PREVIEW_PNG:-$EVIDENCE/preview-box.png}
 ctl command "execute in minecraft:the_end run tp @s 101.5 64 104.5" >/dev/null
@@ -374,10 +399,13 @@ echo "parsed preview frame: $preview_count"
 preview_yellow=$(family_count yellow "$preview_count")
 preview_magenta=$(family_count magenta "$preview_count")
 preview_red=$(family_count red "$preview_count")
+preview_pink=$(family_count pink "$preview_count")
+preview_light_blue=$(family_count light_blue "$preview_count")
 if [ "$SELFTEST" = 1 ]; then
     [ "$preview_yellow" -lt 40 ] && [ "$preview_magenta" -lt 40 ] && [ "$preview_red" -lt 40 ] \
-        || fail "SELFTEST skipped the draw but the preview frame still carries box colours (yellow=$preview_yellow magenta=$preview_magenta red=$preview_red): the counter is not measuring the draw"
-    echo "selftest observation: with submit_custom_geometry skipped the preview frame holds no box colour (yellow=$preview_yellow magenta=$preview_magenta red=$preview_red)"
+        && [ "$preview_pink" -lt 40 ] && [ "$preview_light_blue" -lt 40 ] \
+        || fail "SELFTEST skipped the draw but the preview frame still carries box colours (yellow=$preview_yellow magenta=$preview_magenta red=$preview_red pink=$preview_pink light_blue=$preview_light_blue): the counter is not measuring the draw"
+    echo "selftest observation: with submit_custom_geometry skipped the preview frame holds no box colour (yellow=$preview_yellow magenta=$preview_magenta red=$preview_red pink=$preview_pink light_blue=$preview_light_blue)"
     echo "FAIL: SELFTEST: the preview draw was skipped and no box colour appeared, so the inverted assertion fails as required"
     exit 1
 fi
@@ -387,6 +415,15 @@ if [ "$CONFIGURED" = 1 ]; then
     [ "$preview_yellow" -lt 40 ] \
         || fail "the configured preview still carries $preview_yellow yellow pixels (the previous colour; expected < 40)"
     echo "PREVIEW CONFIGURED: aiming at the target without clicking drew the A->crosshair box in the configured magenta — $preview_magenta magenta pixels, $preview_yellow yellow"
+elif [ "$CONFIGURED" = 2 ]; then
+    # The preview box (100,64,100)->(103,64,100) seeds to PINK under RANDOM
+    # (runtime test `random_box_colours_vary_between_boxes`), a different dye
+    # from the finished box's LIGHT_BLUE — each box picks its own.
+    [ "$preview_pink" -ge 40 ] \
+        || fail "the RANDOM preview put only $preview_pink pink pixels on screen before any second click (expected >= 40; frame: $preview_count)"
+    [ "$preview_light_blue" -lt 40 ] && [ "$preview_yellow" -lt 40 ] && [ "$preview_magenta" -lt 40 ] \
+        || fail "the RANDOM preview carries a second family (light_blue=$preview_light_blue yellow=$preview_yellow magenta=$preview_magenta); expected pink alone"
+    echo "PREVIEW RANDOM: aiming at the target without clicking drew the A->crosshair box in the RANDOM pink — $preview_pink pink pixels, light_blue=$preview_light_blue yellow=$preview_yellow magenta=$preview_magenta"
 else
     [ "$preview_yellow" -ge 40 ] || fail "the live crosshair preview put only $preview_yellow yellow pixels on screen before any second click (expected >= 40)"
     echo "PREVIEW: aiming at the target without clicking drew the A->crosshair box in the default yellow — $preview_yellow yellow pixels"
@@ -429,6 +466,8 @@ echo "parsed frame: $count"
 yellow=$(family_count yellow "$count")
 magenta=$(family_count magenta "$count")
 red=$(family_count red "$count")
+light_blue=$(field light_blue "$count")
+near_light_blue=$light_blue
 
 if [ "$SELFTEST" = 1 ]; then
     [ "$yellow" -lt 40 ] && [ "$magenta" -lt 40 ] && [ "$red" -lt 40 ] \
@@ -450,9 +489,99 @@ if [ "$CONFIGURED" = 1 ]; then
     [ "$yellow" -lt 40 ] \
         || fail "the configured drawn box still carries $yellow yellow pixels (the previous colour; expected < 40)"
     echo "PASS: the tape drew the measured box in the configured magenta (lineColor=MAGENTA, width 6) — $magenta magenta pixels, $yellow yellow, in the offscreen frame"
+elif [ "$CONFIGURED" = 2 ]; then
+    # RANDOM near leg (width 2 at this ~10-block stand): the finished box
+    # seeds to LIGHT_BLUE, and exactly one saturated dye family may carry it.
+    # The greyscale families (white/gray/light_gray/black) match the End sky,
+    # stone and HUD by construction and are reported in the parsed line, not
+    # asserted ~0.
+    [ "$light_blue" -ge 40 ] \
+        || fail "the RANDOM near drawn box put only $light_blue light_blue pixels on screen (expected >= 40; frame: $count)"
+    for fam in red green yellow magenta orange lime pink cyan purple brown blue; do
+        v=$(field "$fam" "$count")
+        [ "$v" -lt 40 ] \
+            || fail "the RANDOM near frame carries $v $fam pixels besides light_blue=$light_blue (expected < 40; frame: $count)"
+    done
+    echo "PASS: the tape drew the measured box in the RANDOM light_blue at width 2 (near stand) — $light_blue light_blue pixels, every other saturated family < 40, in the offscreen frame"
 else
     [ "$yellow" -ge 40 ] || fail "the drawn box put only $yellow yellow pixels on screen (expected >= 40)"
     echo "PASS: the tape drew the measured box in the default yellow — $yellow yellow pixels in the offscreen frame"
+fi
+
+# ---------------------------------------------------------------------------
+# Far width (CONFIGURED=2 only): the same finished box from two more stands.
+# Mid stand ~44 blocks from the centre (< 48, so lineWidth=2) and far stand
+# ~52 blocks (> 48, so lineWidthMax=10). Projected line length scales as
+# 1/distance, so unfogged a width-10 far total should beat the width-2 mid
+# total by ~5 * 44/52 ~= 4x; distance fog dims the far line cores, so the
+# assertion demands >= 1.5x (a far leg stuck at width 2 would land at ~0.85x
+# unfogged, lower fogged, and fail). `FARWIDTH_SELFTEST=1` inverts the ratio
+# expectation, so that run ends FAIL / EXIT:1 by design.
+# ---------------------------------------------------------------------------
+if [ "$CONFIGURED" = 2 ]; then
+    MID_PNG=${MID_PNG:-$EVIDENCE/box-farwidth-mid.png}
+    FAR_PNG=${FAR_PNG:-$EVIDENCE/box-farwidth-far.png}
+    echo "== far-width leg: mid stand (<48, width 2) then far stand (>48, width 10), RANDOM light_blue =="
+
+    ctl command "execute in minecraft:the_end run tp @s 103.5 66 144.5" >/dev/null
+    ctl wait 6
+    ctl look-at 103.0 64.5 100.5 >/dev/null || fail "cannot aim the camera at the box (mid stand)"
+    ctl wait 4
+    mid_dist=$(centre_dist)
+    echo "mid stand player position: $(ctl state | jq -c '.player.position'), centre distance (feet): $mid_dist"
+    rm -f "$MID_PNG"
+    ctl screenshot "$MID_PNG" >/dev/null || fail "ctl screenshot failed (mid stand)"
+    [ -s "$MID_PNG" ] || fail "no mid-stand screenshot was written to $MID_PNG"
+    echo "mid screenshot: $MID_PNG ($(stat -c %s "$MID_PNG") bytes)"
+    mid_count=$(python3 "$PORT/tools/count-colours.py" "$MID_PNG") || fail "the mid PNG could not be parsed"
+    echo "parsed mid frame: $mid_count"
+    mid_light_blue=$(field light_blue "$mid_count")
+    awk -v d="$mid_dist" 'BEGIN { exit !(d > 30 && d < 48) }' \
+        || fail "the mid stand is $mid_dist blocks from the centre, expected < 48 (width-2 side)"
+    [ "$mid_light_blue" -ge 40 ] \
+        || fail "the mid width-2 frame put only $mid_light_blue light_blue pixels on screen (expected >= 40; frame: $mid_count)"
+
+    ctl command "execute in minecraft:the_end run tp @s 103.5 66 152.5" >/dev/null
+    ctl wait 6
+    ctl look-at 103.0 64.5 100.5 >/dev/null || fail "cannot aim the camera at the box (far stand)"
+    ctl wait 4
+    far_dist=$(centre_dist)
+    echo "far stand player position: $(ctl state | jq -c '.player.position'), centre distance (feet): $far_dist"
+    rm -f "$FAR_PNG"
+    ctl screenshot "$FAR_PNG" >/dev/null || fail "ctl screenshot failed (far stand)"
+    [ -s "$FAR_PNG" ] || fail "no far screenshot was written to $FAR_PNG"
+    echo "far screenshot: $FAR_PNG ($(stat -c %s "$FAR_PNG") bytes)"
+    # The far stands are over the void (the arena floor ends at z=111): the
+    # player is falling from y=66 the whole leg. Return to the arena floor
+    # immediately, before the recipe leg below loses the player entirely.
+    ctl command "execute in minecraft:the_end run tp @s 102.5 64 110.5" >/dev/null
+    ctl wait 6
+    arena_pos=$(ctl state | jq -r '.player.position | @tsv')
+    echo "returned to the arena floor: player position $arena_pos"
+    echo "$arena_pos" | awk -F '\t' '$2 < 63.5 || $2 > 65 { exit 1 }' \
+        || fail "the player did not recover onto the arena floor after the far leg (position $arena_pos)"
+    far_count=$(python3 "$PORT/tools/count-colours.py" "$FAR_PNG") || fail "the far PNG could not be parsed"
+    echo "parsed far frame: $far_count"
+    far_light_blue=$(field light_blue "$far_count")
+    awk -v d="$far_dist" 'BEGIN { exit !(d > 48) }' \
+        || fail "the far stand is $far_dist blocks from the centre, expected > 48 (width-10 side)"
+    [ "$far_light_blue" -ge 40 ] \
+        || fail "the far width-10 frame put only $far_light_blue light_blue pixels on screen (expected >= 40; frame: $far_count)"
+    for fam in red green yellow magenta orange lime pink cyan purple brown blue; do
+        v=$(field "$fam" "$far_count")
+        [ "$v" -lt 40 ] \
+            || fail "the far frame carries $v $fam pixels besides light_blue=$far_light_blue (expected < 40: exactly one dye family carries the far box; frame: $far_count)"
+    done
+    if [ "$FARWIDTH_SELFTEST" = 1 ]; then
+        if [ "$far_light_blue" -ge $((mid_light_blue * 3 / 2)) ]; then
+            echo "FAIL: FARWIDTH SELFTEST: the inverted expectation (far total within the width-2 mid total) does not hold — far=$far_light_blue light_blue pixels at $far_dist blocks vs mid=$mid_light_blue at $mid_dist blocks, so the inverted assertion fails as required"
+            exit 1
+        fi
+        fail "FARWIDTH_SELFTEST: the far total ($far_light_blue) did not beat 1.5x the mid total ($mid_light_blue), so the width-10 leg itself is broken — a real failure, not the inverted leg"
+    fi
+    [ "$far_light_blue" -ge $((mid_light_blue * 3 / 2)) ] \
+        || fail "the far width-10 total ($far_light_blue light_blue pixels at $far_dist blocks) is not >= 1.5x the mid width-2 total ($mid_light_blue at $mid_dist blocks); a width-2 far leg would land near parity"
+    echo "FARWIDTH: far stand $far_dist blocks carries $far_light_blue light_blue pixels (width 10) vs mid stand $mid_dist blocks $mid_light_blue (width 2) vs near stand $near_light_blue; exactly one saturated dye family (light_blue) carries the far box, every other saturated family < 40"
 fi
 
 # ---------------------------------------------------------------------------

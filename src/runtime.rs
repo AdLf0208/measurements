@@ -617,15 +617,33 @@ pub struct DrawBox {
 impl DrawBox {
     /// A stable seed for this box, so a `RANDOM` colour is fixed per box
     /// (upstream picks it when the box is created) and varies between boxes.
+    ///
+    /// FNV-1a over the centre and lengths, finished with Murmur3's `fmix64`
+    /// avalanche. The avalanche is load-bearing: `RANDOM` indexes the dye
+    /// table by `seed % 16`, and the raw accumulate's low bits barely moved —
+    /// every box at positive coordinates resolved to `GRAY`
+    /// (`random_box_colours_vary_between_boxes`).
     pub fn seed(&self) -> u64 {
-        let mut seed = 0x9E37_79B9_7F4A_7C15u64;
+        let mut seed = 0xCBF2_9CE4_8422_2325u64;
         for component in self.centre {
-            seed ^= component.to_bits().rotate_left(23);
-            seed = seed.wrapping_mul(0x0000_0100_0000_01B3);
+            for byte in component.to_bits().to_le_bytes() {
+                seed ^= u64::from(byte);
+                seed = seed.wrapping_mul(0x0000_0100_0000_01B3);
+            }
         }
         for length in self.lengths {
-            seed ^= u64::from(length).rotate_left(7);
+            for byte in length.to_le_bytes() {
+                seed ^= u64::from(byte);
+                seed = seed.wrapping_mul(0x0000_0100_0000_01B3);
+            }
         }
+        // MurmurHash3 x64 `fmix64`: xor-shift/multiply rounds that avalanche
+        // every input bit into the low bits `seed % 16` reads.
+        seed ^= seed >> 33;
+        seed = seed.wrapping_mul(0xFF51_AFD7_ED55_8CCD);
+        seed ^= seed >> 33;
+        seed = seed.wrapping_mul(0xC4CE_B9FE_1A85_EC53);
+        seed ^= seed >> 33;
         seed
     }
 }
@@ -1291,6 +1309,40 @@ mod tests {
             texts.text_argb(None, 14),
             0xFFFF_0000,
             "seed 14 picks red text"
+        );
+    }
+
+    #[test]
+    fn random_box_colours_vary_between_boxes() {
+        // `RANDOM` picks a dye per box at creation (upstream), so different
+        // boxes must not all resolve to the same dye: the seed's low bits have
+        // to avalanche, or `seed % 16` is stuck on one family.
+        let config = parse_draw_config("lineColor = \"RANDOM\"");
+        let mut dyes: Vec<Dye> = Vec::new();
+        for x in 100..116 {
+            let drawn = draw_box(at(x, 64, 100), at(x + 5, 64, 100)).expect("distinct points");
+            let dye = config.line_color.resolve(drawn.seed());
+            if !dyes.contains(&dye) {
+                dyes.push(dye);
+            }
+        }
+        assert!(
+            dyes.len() >= 8,
+            "16 boxes along X resolved to only {} dyes: {dyes:?}",
+            dyes.len()
+        );
+        // The e2e arena boxes, pinned so the in-game legs know their family.
+        let finished = draw_box(at(100, 64, 100), at(105, 64, 100)).expect("distinct points");
+        assert_eq!(
+            config.line_color.resolve(finished.seed()),
+            Dye::LightBlue,
+            "the finished arena box resolves to light blue"
+        );
+        let preview = draw_box(at(100, 64, 100), at(103, 64, 100)).expect("distinct points");
+        assert_eq!(
+            config.line_color.resolve(preview.seed()),
+            Dye::Pink,
+            "the preview arena box resolves to pink"
         );
     }
 
