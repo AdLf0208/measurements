@@ -3,12 +3,12 @@
 //! Ported from Measurements 3.0.3 (`Mrbysco/Measurements`, MIT); the behaviour and the
 //! upstream evidence are in `notes.md`. Upstream keeps one client-side list of measurement
 //! boxes and draws them (`BoxHandler.java`, `MeasurementBox.java`); this port keeps a
-//! session per player on the server and reports the Euclidean distance and the per-axis
-//! deltas over the action bar, a deviation recorded in `notes.md`.
+//! session per player on the server for the action-bar readout and a mirror on the client for
+//! the drawn box, so the two halves match what upstream shows.
 //!
 //! [`runtime`] holds every number and no `mod_api` type; this file is only the glue: one
 //! `impl Hooks`, one [`ItemPart`] on `measurements:tape_measure`, and the per-player session
-//! map they share.
+//! maps they share.
 
 pub mod runtime;
 
@@ -16,12 +16,20 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use mod_api::{
-    Hooks, HostSide, InteractionResult, ItemPart, PlayerLoggedOutEvent, PlayerRef,
-    PlayerTickPostEvent, Registrar, RegistrationContext, ServerHost, ServerTickEvent,
-    ServerTickPhase, Text, UseOnEvent,
+    ClientHost, ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, CrosshairTarget, Hooks,
+    HostSide, InteractionResult, ItemPart, PlayerLoggedOutEvent, PlayerRef, PlayerTickPostEvent,
+    RegisterConfigsEvent, Registrar, RegistrationContext, ServerHost, ServerTickEvent,
+    ServerTickPhase, SubmitCustomGeometryEvent, Text, UseOnEvent, WorldDepth, WorldLine, WorldText,
 };
 
-use runtime::{Point, Session, is_tape_measure, readout};
+use runtime::{DrawConfig, Point, Session, axis_labels, is_tape_measure, readout};
+
+/// This mod's id: the config's `mod_id`, checked against every config the game announces.
+const MOD_ID: &str = "measurements";
+
+/// The registered client config's file name, relative to the game's `config/` folder
+/// (upstream's NeoForge client spec file).
+const CONFIG_FILE: &str = "measurements-client.toml";
 
 /// The off hand's inventory slot in `PlayerRef::inventory_slots` numbering (`Inventory`'s
 /// own: 0..36 the main inventory, 36..40 the armour, 40 the off hand).
@@ -35,11 +43,26 @@ struct PlayerMeasurements {
     session: Session,
 }
 
+/// The client half: the boxes to draw. A LAN guest and a LAN host each keep their own process
+/// copy, so the client map draws only the boxes this client made.
+struct ClientBoxes {
+    session: Session,
+}
+
 /// Every player's measurements, keyed by UUID. Upstream keeps one process-wide client list
-/// (`BoxHandler.java:12-13`); the port runs on the server and keys it by player.
+/// (`BoxHandler.java:12-13`); the port runs on the server, keys it by player for the readout,
+/// and keeps a separate client copy (below) for the drawn box.
 #[derive(Default)]
 struct State {
     players: BTreeMap<u128, PlayerMeasurements>,
+    /// The drawn boxes, recorded on the client from the same clicks. Kept apart from
+    /// `players` so a single-player process (client and integrated server together) never
+    /// mixes the server readout sessions with the client draw list.
+    client: BTreeMap<u128, ClientBoxes>,
+    /// The draw configuration in force (`measurements-client.toml`): upstream's
+    /// client settings, parsed by `config_loading`/`config_reloading` and read
+    /// by `submit_custom_geometry`. Defaults until the game announces the file.
+    draw_config: DrawConfig,
 }
 
 /// The state the hooks and the tape measure's Part share.
@@ -50,6 +73,13 @@ struct Mod {
 
 fn lock(state: &Mutex<State>) -> MutexGuard<'_, State> {
     state.lock().unwrap_or_else(|poison| poison.into_inner())
+}
+
+impl Mod {
+    /// Store the draw settings parsed from our config file's text.
+    fn load_draw_config(&self, text: &str) {
+        lock(&self.state).draw_config = runtime::parse_draw_config(text);
+    }
 }
 
 #[mod_api::horizon_mod]
@@ -66,13 +96,60 @@ impl Hooks for Mod {
         );
     }
 
+    /// Register `config/measurements-client.toml` as this mod's **Client** config
+    /// (NeoForge's `registerConfig` for the client spec): the window writes the
+    /// default text there when the file is missing, and announces it through
+    /// `config_loading`. The draw settings are client-side, as upstream's are.
+    fn register_configs(&self, _host: HostSide, event: &mut RegisterConfigsEvent<'_>) {
+        let default = runtime::format_draw_config(&DrawConfig::default());
+        event
+            .configs
+            .push(mod_api::Config::new(MOD_ID, ConfigKind::Client, &default).file(CONFIG_FILE));
+    }
+
+    /// The game read a config: ours it is `measurements`, parse its draw settings.
+    /// Every mod hears every config, so the id is checked.
+    fn config_loading(&self, _host: HostSide, event: &mut ConfigLoadingEvent<'_>) {
+        if event.config.mod_id == MOD_ID {
+            self.load_draw_config(&event.config.text);
+        }
+    }
+
+    /// Our config file changed on disk (the game polls it once a second):
+    /// re-parse it, so an edited colour/width takes effect without a restart.
+    fn config_reloading(&self, _host: HostSide, event: &mut ConfigReloadingEvent<'_>) {
+        if event.config.mod_id == MOD_ID {
+            self.load_draw_config(&event.config.text);
+        }
+    }
+
     /// After a player's tick on both logical sides: their measurements go once the tape is
-    /// in neither hand, as upstream's `isHolding` check does (`ClientClass.java:29`).
+    /// in neither hand, as upstream's `isHolding` check does (`ClientClass.java:29`). The
+    /// server half drops the readout session; the client half drops the drawn boxes.
     fn player_tick_post(&self, host: HostSide<'_>, event: &mut PlayerTickPostEvent) {
-        let HostSide::Server(host) = host else {
-            return;
-        };
-        self.after_player_tick(host, event.player);
+        match host {
+            HostSide::Server(host) => {
+                if !holds_tape(host, event.player) {
+                    lock(&self.state).players.remove(&event.player.uuid());
+                }
+            }
+            HostSide::Client(host) => {
+                if !holds_tape_client(host, event.player) {
+                    lock(&self.state).client.remove(&event.player.uuid());
+                } else {
+                    // The live preview: while a measurement is unfinished, its box follows
+                    // the block under the crosshair, as upstream's client tick does
+                    // (`ClientClass.java:27-47`). A finished measurement has no preview.
+                    let target = host.crosshair_target().and_then(|hit| match hit {
+                        CrosshairTarget::Block { pos, .. } => Some(Point::new(pos.x, pos.y, pos.z)),
+                        _ => None,
+                    });
+                    if let Some(drawn) = lock(&self.state).client.get_mut(&event.player.uuid()) {
+                        drawn.session.preview(target);
+                    }
+                }
+            }
+        }
     }
 
     /// A player left: their measurements go with them, as upstream's logout clear does
@@ -101,16 +178,103 @@ impl Hooks for Mod {
             .players
             .retain(|uuid, _| online.contains(uuid));
     }
-}
 
-impl Mod {
-    /// Drops a player's measurements once the tape is in neither hand.
-    fn after_player_tick(&self, host: &mut dyn ServerHost, player: PlayerRef) {
-        if holds_tape(host, player) {
+    /// After the world is drawn: submit the measured boxes' edges as world-space lines
+    /// (upstream's client renderer, `MeasurementBox.java:118-173`). Client-only.
+    ///
+    /// The pin calls this once per view with a `WorldDrawContext` that takes `WorldLine`s in
+    /// **block coordinates before camera subtraction** — the same space `runtime::box_edges`
+    /// already produces, so the pure geometry needs no transform. `view` carries only the
+    /// camera and the tick; the boxes come from this mod's client session, so nothing is read
+    /// from level state here.
+    fn submit_custom_geometry(
+        &self,
+        _host: &dyn ClientHost,
+        event: &mut SubmitCustomGeometryEvent<'_>,
+    ) {
+        if box_drawing_skipped() {
+            // `SELFTEST=1`: the e2e's counterfactual. Every code path but this one still runs,
+            // so an empty frame is caused by the missing draw and by nothing else.
             return;
         }
-        lock(&self.state).players.remove(&player.uuid());
+        let (lines, labels) = {
+            let state = lock(&self.state);
+            if std::env::var_os("MEASUREMENTS_TRACE").is_some() {
+                let n: Vec<usize> = state
+                    .client
+                    .values()
+                    .map(|c| c.session.draw_segments().len())
+                    .collect();
+                eprintln!(
+                    "[measurements] submit_custom_geometry client_maps={} segs={n:?} config={:?}",
+                    state.client.len(),
+                    state.draw_config,
+                );
+            }
+            // Only our own player's boxes: upstream draws the boxes this client made
+            // (`BoxHandler` is a client-side list), and a LAN guest's are its own process.
+            let Some(own) = state.client.values().next() else {
+                return;
+            };
+            let config = state.draw_config;
+            let camera = event.view.camera;
+            let mut lines = Vec::new();
+            let mut labels = Vec::new();
+            for drawn in own.session.draw_boxes() {
+                // One colour and width per box, as upstream draws it: the line
+                // colour at the box's seed (its RANDOM pick), the far width
+                // past 48 blocks from the camera to the box centre.
+                let distance = (0..3)
+                    .map(|i| (drawn.centre[i] - camera[i]).powi(2))
+                    .sum::<f64>()
+                    .sqrt();
+                let colour = config.line_argb(drawn.seed());
+                let width = config.width_at(distance);
+                for segment in &drawn.segments {
+                    lines.push(WorldLine::new(
+                        segment.from,
+                        segment.to,
+                        colour,
+                        width,
+                        WorldDepth::ThroughWalls,
+                    ));
+                }
+                // The three axis-size labels on the nearest edges, lifted by
+                // textSize * 5 (upstream's `drawText` offset) and scaled by
+                // textSize (its font scale).
+                for label in axis_labels(&drawn, camera, config.text_size * 5.0) {
+                    labels.push(
+                        WorldText::new(
+                            label.at,
+                            label.text,
+                            config.text_argb(Some(label.axis), drawn.seed()),
+                            WorldDepth::ThroughWalls,
+                        )
+                        .scale(config.text_scale()),
+                    );
+                }
+            }
+            (lines, labels)
+        };
+        if lines.is_empty() {
+            return;
+        }
+        // A refusal (the view's capacity is spent) draws nothing this frame; it is not fatal,
+        // and the next frame asks again. Upstream never reports a failed draw either.
+        let _ = event.draw.lines(&lines);
+        for label in &labels {
+            let _ = event.draw.text(label);
+        }
     }
+}
+
+/// Whether the draw is suppressed for this run. `SELFTEST=1` in the environment is the e2e's
+/// counterfactual: the same clicks, the same session, no geometry submitted.
+///
+/// The package is compiled into the game, so the switch has to be read at run time: an
+/// environment variable the harness sets before launch. An absent or non-`1` value draws.
+fn box_drawing_skipped() -> bool {
+    std::env::var_os("MEASUREMENTS_SELFTEST").is_some_and(|value| value == "1")
 }
 
 /// Whether `slot` is one the player can click with: the selected hotbar slot (the main hand)
@@ -132,6 +296,24 @@ fn holds_tape(host: &mut dyn ServerHost, player: PlayerRef) -> bool {
     slots.iter().any(|(slot, stack)| {
         is_held_slot(*slot, selected) && is_tape_measure(&stack.item().id(host))
     })
+}
+
+/// The client's half of the held check. The pin serves `player_inventory` on both sides, but
+/// it is the flat non-empty stack list with **no slot numbers**; the slot-numbered
+/// `player_inventory_slots` is server-only ("None … on a client"). So the client cannot repeat
+/// `is_held_slot` and asks the weaker question: is a tape in the local player's inventory at
+/// all. Recorded as a deviation in `notes.md`: a tape in the backpack keeps the box on screen
+/// one step longer than upstream's hand check would.
+///
+/// A failed read keeps the boxes, the same forgiving choice as the server half: no read is not
+/// evidence the tape is gone.
+fn holds_tape_client(host: &dyn ClientHost, player: PlayerRef) -> bool {
+    let Some(stacks) = player.inventory(host) else {
+        return true;
+    };
+    stacks
+        .iter()
+        .any(|stack| is_tape_measure(&stack.item().id(host)))
 }
 
 /// The tape measure's Part: one `use_on` per right click with it on a block.
@@ -168,7 +350,22 @@ impl ItemPart for TapeMeasure {
                 held.clone_from(&dimension);
                 session.clear();
             }
-            session.click(at, sneaking)
+            // The client half draws from its own copy of the session, recorded here from the
+            // same click, so the box on screen matches the line in the action bar. A single-player
+            // process runs both halves, so this server-side mirror is what the same process
+            // then submits from `submit_custom_geometry`.
+            let reply = session.click(at, sneaking);
+            let drawn = state
+                .client
+                .entry(player.uuid())
+                .or_insert_with(|| ClientBoxes {
+                    session: Session::new(),
+                });
+            drawn.session.click(at, sneaking);
+            // A committed click ends the preview: the box on screen is the finished one until
+            // the crosshair targets the next A (the client tick below re-arms it).
+            drawn.session.preview(None);
+            reply
         };
         let _ = player.action_bar(host, Text::literal(readout(&outcome)));
         Some(InteractionResult::SuccessServer)

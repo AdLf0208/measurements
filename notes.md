@@ -103,13 +103,13 @@ is declared.
 
 ## Deviations and gaps
 
-1. **Delivery is the action bar, not an in-world box.** Upstream is a
-   client-only renderer: `MeasurementBox` draws an AABB and three axis labels
-   (`MeasurementBox.java:118-173`). It has no chat/action-bar readout and no
-   Euclidean distance. The pin has no client render hook usable in the headless
-   harness, so the port reports through `native_action_bar`, as the campaign
-   brief chose. Deferred: the drawn box, its colours (line/text, `XYZRGB`),
-   text size, line width, and the live crosshair preview.
+1. **Delivery is the action bar *and* an in-world box (closed 2026-12-09/10).**
+   Upstream is a client-only renderer: `MeasurementBox` draws an AABB and three
+   axis labels (`MeasurementBox.java:118-173`). It has no chat/action-bar
+   readout and no Euclidean distance. The port draws the box through
+   `Hooks::submit_custom_geometry` (0.2.3) and keeps the action-bar readout as
+   the textual half (deviation 2); the draw configuration is carried since
+   0.2.4 (see the config slice below).
 2. **Added distance and integer deltas.** The port prints the Euclidean
    distance (one decimal) and coordinate differences (`|Δ|`). Upstream's labels
    are inclusive block counts (`|Δ|+1`), so the same 0→5 measurement reads 5 in
@@ -128,13 +128,20 @@ is declared.
    `isHolding` covers both hands (`ClientClass.java:29`). An off-hand-only tape
    can start a measurement through `use_item_on` but is cleared on the next
    player tick; recorded gap.
-6. **Recipe not hand-crafted in game.** `horizon-mod check` accepts the recipe
-   and the supplied `#c:ingots/iron` tag; the harness did not craft it (the
-   campaign's `/recipe give` probe was inconclusive for vanilla ids too).
-7. Not carried: config (line/text colours, text size, line width), in-world
-   rendering/preview, and the client-side `LineRenderType`. No `/measure`
-   command fallback was needed: the pin registered the item and
-   `use_item_on` delivered the readout (proved by the e2e).
+6. **Recipe hand-crafted in game (closed 2026-12-10, pin `11cd443`).** The
+   carried recipe now crafts in a real crafting table in the offscreen e2e:
+   result slot `measurements:tape_measure x1`, all six occupied cells consumed
+   (3 gray wool, 1 iron ingot via `#c:ingots/iron`, 2 yellow wool), grid
+   emptied. See "Slice — carried recipe crafted in game" below.
+7. **Config carried (0.2.4, closed below):** upstream's client draw settings
+   (`lineColor`, `textColor`, `textSize`, `lineWidth`, `lineWidthMax`) are
+   registered as `config/measurements-client.toml`, parsed on load/reload, and
+   drive the drawn box's colour, width and axis labels. Recorded simplifications:
+   a `RANDOM` colour is seeded deterministically by the box (upstream picks at
+   box creation); a label sits at the midpoint of the nearest edge on its axis
+   (upstream computes the nearest point on that edge); `textSize` maps to the
+   pin's `WorldText` scale as `textSize / 0.025` (a name-tag font pixel is
+   0.025 blocks). No `/measure` command fallback was needed.
 
 ## Verification
 
@@ -364,7 +371,7 @@ registry closed every `.hnmod` submission, this port's #708 among them. The port
 flat `.hmod`** built against the SDK nightly **`0b14f8acfd97fa2c750e42795249dcc981178ca4`**
 (mixins `e59da9094f0c2fdda6c627fe9eff22dec6a906f0`, launcher 0.2.78, API `0.2`). The pure
 logic is unchanged: `src/runtime.rs` is the retired `mixins/measurements/runtime.rs`
-**byte-identical** (`sha256 7c0a2dc80bc78dfcacbd4a2f0bd28c03d6ff71c5070b73037599e015c23ef700`),
+**byte-identical** (`sha256 7c0a2dc80bc78dfcacbd4a2f0bd28c03d6ff71c5070b73037599e015c23ef700`; *as of 2026-12-09: the 0.2.1 MAX_MEASUREMENTS cap and its test are the only differences, and the copy had drifted by one blank line, restored — see "Re-pin to 11cd443"*),
 tests and all, and they were green before any glue was written.
 
 ### Files
@@ -535,3 +542,462 @@ The package is 19 entries (`horizon-mod.toml`, `Cargo.lock`, `Cargo.toml`, `LICE
 > `.hmod`; `runtime.rs` and its 13 tests are unchanged (byte-identical). Version 0.2.0.
 
 Skills: superpowers/test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+## Review fixes (2026-11-18 review, rebuilt 2026-11-19 at 0.2.1)
+
+Skills: superpowers/using-superpowers, systematic-debugging, test-driven-development, verification-before-completion; BeautifulRust/rust-best-practices, rust-port
+
+**Finding (`src/runtime.rs:144`).** Every new measurement appended to a server-side vector with no
+cap; a player could grow it for a whole session while the tape stayed held.
+
+**Fix.** `runtime::MAX_MEASUREMENTS = 64` and `Session::click` drops the oldest entry past it (undo
+still removes the newest). The server session is the port's only list, so it is the list that had to
+be bounded.
+
+**Test.** `runtime::tests::the_recorded_history_is_bounded` (red first: `MAX_MEASUREMENTS` did not
+exist, so the test failed to compile; after the cap was added it failed against an uncapped push and
+passes now).
+
+**Ladder (0.2.1).** `cargo test` 18 passed · clippy `-D warnings` exit 0 · `fmt --check` exit 0 ·
+two builds byte-identical · `check` exit 0 (`measurements 0.2.1 …`) · `fits --build 0b14f8a` exit 0.
+
+**In game.** The port had no SDK-era e2e, so `tools/e2e.sh` was rewritten for the launcher build
+(The End arena, two blocks five apart, the action bar's three answers, a sneak undo and a second
+sneak undo). `launcher-game.sh run measurements` → `PASS` + `E2E EXIT:0`; the control
+(`GAME=$CONTROL_GAME`) → `FAIL: the package did not provide measurements:tape_measure` + `EXIT:1`;
+the counterfactual (`COUNTERFACTUAL=1`, a stick instead of the tape) → `PASS` + `EXIT:0`, proving the
+readout does not appear without the item. `check-e2e-logs.py measurements-e2e --strict` → 3/3.
+
+**Package.** `measurements.hmod` **17,689 B**, sha256
+`adc0487e0a4ef466b181c39724c4bb94773ef5d01cf38d3dff07d0968356fd54`.
+
+## Re-pin to 11cd443 (2026-12-09)
+
+Re-cut at the campaign pin **`11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`** (mixins unchanged at
+`e59da9094f0c2fdda6c627fe9eff22dec6a906f0`; API `0.2`, `package_format` 6, game 26.3, rust 1.99.1).
+The move is strictly additive (ARCHITECTURE.md §5); nothing in `src/` or the content changed for it.
+
+| | Before | After |
+|---|---|---|
+| `[native] horizon` | `0b14f8acfd97fa2c750e42795249dcc981178ca4` | `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be` |
+| `[native] mixins` | `e59da90…` | `e59da90…` (no change) |
+| version (`horizon-mod.toml`, `Cargo.toml`) | `0.2.1` | `0.2.2` |
+
+**What the move forced in the source tree.** Only `Cargo.lock`: the pin's API source retires the
+`horizon-mod-point-shape` crate (5 horizon crates; the port's old lock still listed it under
+`horizon-mod-api-macros`), so `--locked` refused to build. The lock is now the pin's own
+(`ports/_shared/sdk/11cd443/Cargo.lock`) plus the `measurements 0.2.2` entry. `src/lib.rs` and
+`src/runtime.rs` needed no change; the runtime had lost one blank line since the 2026-11-18 record
+and was restored, so its only diff from the archived copy is the 0.2.1 `MAX_MEASUREMENTS` cap and its
+test (`sha256 e0d2914e92019978ec90469772656074dd88b90365eecfc75da97dcfc7b21e1f`).
+
+**Gates** (all through `build-slot.sh`, `BUILD_LOCAL=1`, `cargo +1.99.1`; the remote box runs rustc
+1.95 and rsyncs the port, which would overwrite the synced `.horizon/sdk/`):
+
+| Gate | Command | Result |
+|---|---|---|
+| tests | `cargo test --locked --offline` | `18 passed; 0 failed` |
+| lints | `cargo clippy --all-targets --locked --offline -- -D warnings` | exit 0, 0 warnings |
+| format | `cargo fmt --check -- src/lib.rs src/runtime.rs` | exit 0 (a `--all` check fails in the *pin's* own `build.rs` files; `.horizon/sdk/api/crates` is byte-identical to the pin) |
+| API/side | `cargo horizon-mod check` | exit 0 — `111 items … Made for 11cd443.` |
+| package | `cargo horizon-mod check measurements.hmod` | exit 0 — `measurements 0.2.2 (native-mod, format native-1/11cd4438f…/e59da90…, for 26.3)` |
+| fits | `fits measurements.hmod --build 11cd4438f…` | exit 0 — `11cd443  made for` (via `HORIZON_SDK_BASE` as a folder whose `SHA256SUMS` signature verified against the pinned release keys; the tool's GitHub release API answers 404 and its GitHub asset base 404s) |
+
+**Package.** `measurements.hmod` **19,998 B**, sha256
+`68d4e61f9d823dc753ad119430c67aceda50ab5a51a159bb281255755c2b8cdf`, 19 entries.
+
+**In game: not run — blocked by the wrapper, not by the port.** `launcher-game.sh build measurements`
+→ exit 10, `measurements was left out of this build: … made by an older tool …` because the launcher's
+`native-build` with no FOLDER builds the packages *installed in instance `e2e`* (which holds none of
+ours) instead of `--port ports/measurements`; our package at this pin is `MadeFor` there by
+construction (pin equals the Nightly, no `[[native.module]]`, no internals, `uses.json` schema 1 for
+this pin). The e2e of record (`Review fixes`, 2026-11-19: `PASS`+`EXIT:0`, `FAIL`+`EXIT:1`, 3/3) remains
+the last verified run, at `0b14f8a`. Full transcript: `../_shared/evidence/repin-11cd443-measurements/`.
+
+Skills: superpowers/using-superpowers,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+## Slice — the drawn box (0.2.3, 2026-12-09, SDK 11cd443)
+
+Closes `Deviations and gaps` 1: the AABB between the two clicked blocks is now drawn on the client, as
+upstream's `MeasurementBox` does (`MeasurementBox.java:118-173`). **No `src/` byte changed in this
+slice** — the package that ships drawing is the one already recorded at 0.2.3
+(`measurements.hmod` **24,577 B**, sha256 `5dfa0e61…c7f7d1`, `src/lib.rs`
+`25ab8abc…ca5b7e8`, `src/runtime.rs` `3628f446…be5bc80`). What this slice adds is the **proof** and two
+defects fixed in the e2e script; the version therefore stays **0.2.3** and the `.hmod` was not rebuilt.
+
+### The hook, and the ruling that chose it
+
+**`Hooks::submit_custom_geometry` + `WorldLine`/`WorldDepth`** — world geometry, not the HUD.
+
+| Surface | Evidence at pin `11cd443` |
+|---|---|
+| `Hooks::submit_custom_geometry` | `ports/_shared/sdk/11cd443/crates/horizon-mod-vocab/src/hooks/submit_custom_geometry.rs`: `side = "client"`, `contract = "listen"`, NeoForge `SubmitCustomGeometryEvent`, "after particle submission, before opaque rendering" |
+| `WorldLine` | `…/src/client/world_draw.rs`: `from`/`to` are **`[f64;3]` positions in blocks, before camera subtraction**; `color` `0xAARRGGBB`; `width` f32 screen pixels; `depth` `WorldDepth` |
+| `WorldDepth` | `Tested` / `ThroughWalls`; the port uses `ThroughWalls` so a box inside terrain stays visible |
+
+The orchestrator's ruling of 2026-12-09 **supersedes the brief's original `gui_layer_pre` line**:
+`gui_layer_pre` hands a `GuiLayerPreEvent { layer, draw: &mut dyn DrawContext, cancelled }` — a 2-D GUI
+context in screen pixels — so an AABB between two world blocks would have meant re-implementing projection,
+near-clip and depth test by hand, and would not track the world. `gui_layer_pre` is named here so the
+choice is auditable, not implicit.
+
+**Coordinate space.** `WorldLine::from`/`to` are the same block space `runtime::box_edges()` already
+produces (`min(a,b)` .. `max(a,b)+1` per axis, four edges per axis, coloured X red / Y green / Z blue), so
+the pure geometry needed no transform: the glue passes `Segment::from`/`to` straight into `WorldLine::new`
+with `EDGE_WIDTH = 2.0` and `WorldDepth::ThroughWalls`. A finished measurement has no live preview; an
+unfinished one follows the crosshair (`Session::draw_segments`), matching upstream's client tick.
+
+### Two compile fixes against the pin (kept)
+
+`host.crosshair_target()` returns `CrosshairTarget`; at this pin the block case carries a `BlockPos` of
+`{x, y, z}` fields, not an `[i32; 3]`:
+
+```rust
+CrosshairTarget::Block { pos, .. } => Some(Point::new(pos.x, pos.y, pos.z)),
+```
+
+Both are in `src/lib.rs` and stay.
+
+### The e2e defect this slice found and fixed (the reason the visual leg had no valid verdict)
+
+The visual leg had never produced a verdict, and the cause was **in the harness, not the draw**:
+
+1. **`EXPECT` was flipped by `SELFTEST`.** `EXPECT` was set to `Distance: 6.0 blocks …` whenever
+   `SELFTEST=1`, and that string is asserted on the **headless** leg too. Every inverted run therefore died
+   at the distance readout (`EXIT:1`) long before the pixel check — the negative leg had never tested the
+   draw at all. **Fix:** `SELFTEST` inverts the *draw* only; `EXPECT` is `5.0` on both legs, because the
+   measurement is real behaviour and is not what the selftest questions.
+2. **The verdict line did not match the gate.** `check-e2e-logs.py` reads the last line matching
+   `^(PASS|FAIL):` — the colon must follow the keyword directly. The inverted leg printed
+   `SELFTEST PASS:` (which anchors as `PASS:`) and then `FAIL (selftest):` (which does **not** match), so a
+   fail-capable run reported "PASS with EXIT:1" and `--strict` went red. **Fix:** it now ends
+   `FAIL: SELFTEST: the draw was skipped and no red edge appeared, so the inverted assertion fails as
+   required`, keeping `EXIT:1` — the campaign convention.
+
+`check-e2e-logs.py` itself was **not** edited.
+
+Also diagnosed: the `red=0` in `/tmp/opencode/measurements-clientbox-default-5.log` (12:09) was a **camera
+artefact, not a draw failure** — that run ended `yaw:null, pitch:null` with `camera looking at: none`, so
+the frame never contained the box, and the PNG it left behind counts **red=2438** today under the same
+counter. The stale frame is **not** used for any claim; the evidence is the fresh PNG named below.
+
+### The image, described (vision check)
+
+Opened with `read` — `box-drawn-default.png` (795,368 B, sha256 `2ce71398…53ec0d3534`). The End's void
+with a stone floor at y=63; two stone blocks stand one above the floor at **(100,64,100)** and
+**(105,64,100)**. Between them the world-space AABB is clearly visible: **two long red edges** along X
+(top and bottom of the near face, with their far counterparts), and at each end **short green** (Y) and
+**blue** (Z) edges closing the box. The lines are thin, dark-red and anti-aliased, drawn *through* the
+walls of the blocks, exactly as `WorldDepth::ThroughWalls` specifies. The HUD holds the chat log, the
+hotbar (tape measure selected), the off hand and the vanilla tutorial toast; none of them is red.
+
+The inverted frame, `box-selftest-nodraw.png` (779,176 B, sha256 `bf36ec8b…112edf32`), is the **same
+scene** — same floor, same two blocks, same camera, same chat log ending in the two distance lines and the
+viewing teleport — with **no box at all**.
+
+### The counts (parsed, not eyeballed)
+
+`tools/count-red.py` decodes the PNG and counts the "red family" (`r >= 200, g <= 80, b <= 80`).
+
+| Frame | red | green | blue | Extents |
+|---|---:|---:|---:|---|
+| `box-drawn-default.png` | **2435** | 410 | 129 | red x=478..798 (span 320), y=254..315 (span 61) |
+| `box-selftest-nodraw.png` | **0** | 0 | 0 | — |
+
+The **image and the counts agree** on both legs, which is the check the brief demands. The extents support
+the geometry independently: red spans 320 px along X (the 5-block long axis) while green and blue span the
+same x-range but are confined to a 59–60 px band in y — four X edges running the length of the box, and
+one-block Y/Z edges at each end, in axis colour order. A fresh re-run of the same scenario gave
+`red=2435` again (the first accepted run measured `red=1204`; both are far above the 40 minimum, the
+difference being where the camera settled).
+
+### Verdicts
+
+| Leg | Command | Result | Log |
+|---|---|---|---|
+| default | `ports/tools/launcher-game.sh run measurements` | `PASS` + **`EXIT:0`**, `red=2435` | `../_shared/evidence/measurements/client-box/e2e-0.2.3-default.log` |
+| inverted | `SELFTEST=1 ports/tools/launcher-game.sh run measurements` | `FAIL` + **`EXIT:1`**, `red=0` | `…/e2e-0.2.3-selftest.log` |
+
+`check-e2e-logs.py measurements --strict` → **`logs=9 ok=9 missing-exit=0 bad-exit=0`, exit 0**.
+
+The inverted leg is what makes the default leg evidence: the same clicks, the same camera and the same
+counter, with only the geometry submission skipped, put **zero** red pixels on screen instead of 2435.
+
+### Coverage
+
+| Family | Status |
+|---|---|
+| Drawn measuring box (AABB between the two points) | `tested` — `e2e-0.2.3-default.log` (red=2435, image read and described) |
+| Drawn box absent when the draw is skipped | `tested` — `e2e-0.2.3-selftest.log` (red=0, `FAIL`/`EXIT:1`) |
+| Live crosshair preview | `tested` at unit level only (`runtime::tests::an_unfinished_measurement_draws_its_preview`) — no in-game frame was captured of it |
+
+Skills: superpowers/using-superpowers,brainstorming,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+## Slice close — drawn-box proof in `repin-11cd443` (2026-12-10, SDK 11cd443)
+
+Evidence-only re-verification of the 0.2.3 drawn box (no `src/` or package byte changed):
+manifest already at pin `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`, version **0.2.3**,
+`measurements.hmod` **24,577 B**, sha256
+`5dfa0e6174f15235231e325aaa7e731c2ca773d7407e5150ebd2c36d69c7f7d1` — unchanged.
+The orchestrator ruling above supersedes the original `gui_layer_pre` line:
+the box is world geometry via `Hooks::submit_custom_geometry` + `WorldLine`/`WorldDepth`,
+not a 2-D GUI layer. Logs and frames live in
+`ports/_shared/evidence/measurements/repin-11cd443/` (`sdk-test.log` 35 passed,
+`sdk-clippy.log`/`sdk-fmt.log`/`sdk-check.log`/`sdk-fits-11cd443.log` all exit 0;
+`11cd443  made for`).
+
+| Leg | Command | Result | Frame |
+|---|---|---|---|
+| default | `ports/tools/launcher-game.sh run measurements` | `PASS` + `EXIT:0`, `red=2438` | `box-drawn-default.png` (774,917 B, sha256 `4bccd946…9ae`) |
+| inverted | `SELFTEST=1 ports/tools/launcher-game.sh run measurements` | `FAIL` + `EXIT:1`, `red=0` | `box-selftest-nodraw.png` (740,710 B, sha256 `2a7a7658…441`) |
+
+Vision check (opened with `read`): the default frame shows The End's void, a stone
+floor and the two blocks at (100,64,100) and (105,64,100) with the AABB between them —
+long red X edges top and bottom, short green Y edges and blue Z corners at each end,
+drawn through the blocks (`ThroughWalls`); HUD/chat/toast hold no red-family box.
+The inverted frame is the same scene with no box at all. Image and parsed counts
+agree on both legs (`count-red.py`: 2438 vs 0).
+
+### Coverage
+
+| Family | Status |
+|---|---|
+| Drawn measuring box | `tested` — `repin-11cd443/e2e-0.2.3-default.log` (red=2438, image read and described) |
+| Drawn box absent when draw skipped | `tested` — `repin-11cd443/e2e-0.2.3-selftest.log` (red=0, `FAIL`/`EXIT:1`) |
+| Live crosshair preview | `tested` at unit level only — no in-game frame yet (see Next slice) |
+
+No changelog entry: the package is unchanged (evidence-only slice; see the
+2026-11-21 ruling in `AGENTS.md`). Version stays 0.2.3.
+
+## Slice — live crosshair preview proof (evidence-only, 2026-12-10, SDK 11cd443)
+
+The preview path was already implemented (`player_tick_post` on the client feeds
+`crosshair_target()` into `Session::preview`; `draw_segments` adds the preview box;
+`submit_custom_geometry` draws it like any finished box) and unit-tested
+(`an_unfinished_measurement_draws_its_preview`). What was missing was an in-game
+frame. **No `src/` or package byte changed**: `measurements.hmod` **24,577 B**, sha256
+`5dfa0e6174f15235231e325aaa7e731c2ca773d7407e5150ebd2c36d69c7f7d1`, version stays 0.2.3.
+Only the e2e harness changed (`tools/e2e.sh`, not packaged).
+
+**Harness design.** `ClientHost::crosshair_target` is "the ordinary
+block-or-entity pick (Minecraft.hitResult), using the game's targeting ray, **reach**
+and occlusion" (pin `client_view.rs`), so the preview exists only with the crosshair
+on a block within reach — aiming at B (105,64,100) from the far viewing stand gives
+`looking-at: none`. The leg therefore places a preview target block C at (103,64,100),
+clicks A only (`Point A: 100 64 100` asserted), stands at (101.5,64,104.5), aims at C
+(`looking-at` reads stone at [103,64,100], face south, distance 4.03) **without
+clicking**, and screenshots. C is removed before the B click so the finished-box frame
+stays the proven two-block arena.
+
+| Leg | Command | Result | Frame |
+|---|---|---|---|
+| default | `ports/tools/launcher-game.sh run measurements` | `PASS` + `EXIT:0`, preview `red=1602` | `preview-drawn-default.png` (846,874 B, sha256 `c301c67b…1414`) |
+| inverted | `SELFTEST=1 ports/tools/launcher-game.sh run measurements` | `FAIL` + `EXIT:1`, preview `red=0` | `preview-selftest-nodraw.png` (850,142 B, sha256 `5f02d3f3…9fbafee`) |
+
+Vision check (opened with `read`): the default frame shows the End void, stone floor
+and blocks A/C/B; the crosshair `+` sits on C's south face and the preview AABB runs
+from A (left, partly behind the chat overlay) to C — long red X edges, green Y and
+blue Z edges closing the box at C — drawn **before any second click**, with the tape
+in hand. The inverted frame is the same scene and camera with the crosshair on C and
+**no box at all**. Image and parsed counts (`count-red.py`: 1602 vs 0) agree on both
+legs. The same default run's finished-box leg still passes (`red=1204`, `PASS`/`EXIT:0`).
+
+Ladder (all via `build-slot.sh`, `BUILD_LOCAL=1 CARGO_INCREMENTAL=0`, `cargo +1.99.1`,
+logs in `../_shared/evidence/measurements/repin-11cd443/`): `sdk-test.log` 35 passed,
+`sdk-clippy.log`/`sdk-fmt.log`/`sdk-check.log`/`sdk-fits-11cd443.log` all exit 0
+(`11cd443  made for`).
+
+### Coverage
+
+| Family | Status |
+|---|---|
+| Drawn measuring box | `tested` — `repin-11cd443/e2e-0.2.3-default.log` (red=2438) and `e2e-preview-default.log` finished leg (red=1204) |
+| Drawn box absent when draw skipped | `tested` — `repin-11cd443/e2e-0.2.3-selftest.log` (red=0, `FAIL`/`EXIT:1`) |
+| Live crosshair preview | `tested` — `repin-11cd443/e2e-preview-default.log` (red=1602, image read and described; crosshair on (103,64,100) with only A committed) and `e2e-preview-selftest.log` (red=0, `FAIL`/`EXIT:1`) |
+
+No changelog entry: the package is unchanged (evidence-only slice). Version stays 0.2.3.
+
+## Slice — carried recipe crafted in game (evidence-only, 2026-12-10, SDK 11cd443)
+
+Closes deviation 6, the last untested carried-recipe row (parity rule). **No `src/`,
+data or package byte changed**: `measurements.hmod` **24,577 B**, sha256
+`5dfa0e6174f15235231e325aaa7e731c2ca773d7407e5150ebd2c36d69c7f7d1`, version stays 0.2.3.
+Only the e2e harness changed (`tools/e2e.sh`, not packaged).
+
+**The recipe, read from the artefact** (`data/measurements/recipe/tape_measure.json`,
+identical inside the delivered `.hmod` — verified with `unzip -p`):
+
+```json
+{ "type": "minecraft:crafting_shaped", "category": "equipment",
+  "key": { "G": "minecraft:gray_wool", "I": "#c:ingots/iron", "Y": "minecraft:yellow_wool" },
+  "pattern": [" G ", "GIY", " GY"],
+  "result": { "count": 1, "id": "measurements:tape_measure" } }
+```
+
+The brief's "nine ingredients" does not survive the artefact: the pattern has
+**six occupied cells** (3 gray wool, 1 iron ingot, 2 yellow wool), and those are the
+counts asserted. `#c:ingots/iron` resolves through the package's own
+`data/c/tags/item/ingots/iron.json` → `minecraft:iron_ingot`.
+
+**Harness.** A recipe leg appended to the offscreen leg of `tools/e2e.sh` (the
+crafting-table interaction — grid slots 100..108, result 200, one item
+right-clicked per cell — follows `ports/rftoolsbase/tools/e2e-craft.sh`, proven at
+this pin). Survival mode so taking the result spends the grid items; counts parsed
+from `ctl inventory` `.counts` before/after and from the result slot before taking:
+
+| Leg | Command | Result |
+|---|---|---|
+| default | `ports/tools/launcher-game.sh run measurements` | `PASS` + `EXIT:0` — result slot `measurements:tape_measure x1`; before `gray_wool=3 iron_ingot=1 yellow_wool=2 tape_measure=0` → after `0/0/0/1`; grid empty |
+| swapped-cell control (same run) | iron at 101, gray wool at 104 | result slot `empty`; parsed grid shows both swapped items in place |
+| inverted | `RECIPE_SELFTEST=1 ports/tools/launcher-game.sh run measurements` | `FAIL` + `EXIT:1` — `FAIL: RECIPE SELFTEST: … the correct layout crafted 'measurements:tape_measure x1' …` inside the gate tail |
+
+Logs: `../_shared/evidence/measurements/repin-11cd443/e2e-recipe-default.log` and
+`e2e-recipe-selftest.log`. No screenshot was taken for the recipe leg (it is a
+parsed-slot assertion, not a rendered claim), so no vision check applies to it; the
+same runs' drawn-box and preview frames were counted as before (default
+`red=2435` finished / `red=1602` preview in the default log).
+
+**Ladder (pin `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`, `cargo +1.99.1`, via
+`build-slot.sh`; `BUILD_LOCAL` unset except the one noted step):** `cargo test
+--locked --offline` 35 passed; clippy `-D warnings` exit 0; `cargo fmt --check --
+src/lib.rs src/runtime.rs` exit 0; `cargo horizon-mod check` +
+`check measurements.hmod` (`HORIZON_SDK_BASE=ports/_shared/sdk/11cd443/channel`)
+exit 0 — 146 items, made for 11cd443; `fits … --build 11cd443…` exit 0
+(`11cd443  made for`). Logs in `../_shared/evidence/measurements/repin-11cd443/`
+(`sdk-test.log`, `sdk-clippy.log`, `sdk-fmt.log`, `sdk-check.log`,
+`sdk-fits-11cd443.log`). The forwarded remote `check` failed only at the wasm32 leg
+(`E0463`, target not installed on the far box; native leg passed) — no remote
+install is permitted, so that one step was re-run locally through a slot lease
+(`BUILD_LOCAL=1` scoped to it, reason recorded at the head of `sdk-check.log`).
+
+### Coverage
+
+| Family | Status |
+|---|---|
+| Drawn measuring box | `tested` — `repin-11cd443/e2e-0.2.3-default.log` (red=2438) |
+| Drawn box absent when draw skipped | `tested` — `repin-11cd443/e2e-0.2.3-selftest.log` (red=0, `FAIL`/`EXIT:1`) |
+| Live crosshair preview | `tested` — `repin-11cd443/e2e-preview-default.log` (red=1602) and selftest (red=0) |
+| Carried recipe `tape_measure.json` | `tested` — `repin-11cd443/e2e-recipe-default.log` (result x1, 3/1/2 consumed, grid empty; swapped-cell control empty) and `e2e-recipe-selftest.log` (`FAIL`/`EXIT:1`) |
+
+No changelog entry: the package is unchanged (evidence-only slice). Version stays 0.2.3.
+
+## Slice — drawn-box config parity (0.2.4, 2026-12-10, SDK 11cd443)
+
+Carries upstream's draw configuration into the measured-box rendering — the
+recipe slice's `## Next slice` gap (deviations 1/7). Package **0.2.4**
+(**33,650 B**, sha256
+`bb6c9738f1e5903396d5740f79023741acd87b15edecbb0bed743a76d2ef23fc`, was 0.2.3
+24,577 B `5dfa0e61…c7f7d1`): bytes changed, so the patch bump is published
+material, not an evidence-only slice.
+
+### Measured first (upstream, clone `Mrbysco/Measurements` HEAD `bb0f988`)
+
+| Key (NeoForge client spec, `MeasurementConfigNeoForge.java`; Fabric twin identical) | Default | Range / values |
+|---|---|---|
+| `lineColor` (`LineColor.java`: `RANDOM` + 16 dyes, **no XYZRGB**) | `YELLOW` | picked per box at creation |
+| `textColor` (`TextColor.java`: `RANDOM`, `XYZRGB`, 16 dyes) | `YELLOW` | XYZRGB: X red, Y green, Z blue, no axis yellow |
+| `textSize` | `0.02` | 0.01..0.10 |
+| `lineWidth` | `2` | 1..16 |
+| `lineWidthMax` | `2` | 1..16, used when the box centre is > 48 blocks away (`MeasurementBox.java:97-100`) |
+
+Line colour is `getTextureDiffuseColor()` at alpha 0.95; label colour is
+`getTextColor()`; both snapshot at box creation (`MeasurementBox.java:41-63,88-93`).
+
+### Pin surfaces grepped (`surface.json` at `11cd443`, api-source)
+
+| Part | Surface | Verdict |
+|---|---|---|
+| Register/load the config file | `hook:register_configs` (collect, both), `hook:config_loading`, `hook:config_reloading`; types `Config`/`ConfigKind::Client`/`ConfigFile` | **implemented** |
+| Line colour + width | `WorldLine::new(from, to, colour_argb, width_px, depth)` via `submit_custom_geometry` (already in use) | **implemented** |
+| Axis-size labels + text size/colour | `WorldDrawContext::text(&WorldText)`; `WorldText::new(at, text, argb, depth).scale(f)`; pin `text_unit` = 0.025 × scale, so upstream's font scale `textSize` becomes WorldText scale `textSize / 0.025` | **implemented** |
+| Far width switch | box centre vs `event.view.camera` in the glue | **implemented** (unit-proven; no far-distance in-game leg yet — see Next slice) |
+
+No part is `blocked(<symbol>)`: every surface exists at this pin. The port's
+pre-0.2.4 axis-coloured lines were a documented choice made when the line
+colour had not been read upstream; upstream parity replaces them — the
+default box is now yellow lines with yellow labels, as upstream defaults.
+
+### Implementation
+
+- `runtime::DrawConfig` + `parse_draw_config`/`format_draw_config` (pure,
+  TDD red first: 33 compile errors before the implementation existed):
+  upstream keys/defaults/ranges, unknown values keep defaults, parsable
+  out-of-range numbers clamp (NeoForge `defineInRange`).
+- `runtime::draw_box`/`axis_labels`: centre, inclusive lengths, and one label
+  per axis on the nearest edge, lifted `textSize * 5` as upstream's `drawText`.
+- Glue (`src/lib.rs`): `register_configs` writes the default
+  `config/measurements-client.toml`; `config_loading`/`config_reloading`
+  parse it into the shared state; `submit_custom_geometry` draws each box in
+  `line_argb(seed)` at `width_at(distance)` and submits its three labels with
+  `text_argb(axis, seed)` at `text_scale()`. `EDGE_WIDTH` is gone.
+
+### In-game proof (offscreen, `tools/e2e.sh`, `tools/count-colours.py`)
+
+`CONFIGURED=1` pre-writes the config (`MAGENTA` lines width 6, `XYZRGB`
+labels, `textSize 0.05`) before the offscreen relaunch. Logs in
+`../_shared/evidence/measurements/repin-11cd443/e2e-config-*.log`, frames in
+`../_shared/evidence/measurements/config/`:
+
+| Leg | Command | Result | Parsed counts (preview / finished) |
+|---|---|---|---|
+| default (config file written by the game, quoted in the log) | `ports/tools/launcher-game.sh run measurements --rebuild` | `PASS` + `EXIT:0` | yellow 2064 / 3022, red 0 |
+| configured | `CONFIGURED=1 ports/tools/launcher-game.sh run measurements` | `PASS` + `EXIT:0` | magenta 5463 / 7523, yellow 0 / 7 |
+| inverted | `SELFTEST=1 ports/tools/launcher-game.sh run measurements` | `FAIL` + `EXIT:1` | yellow 0, red 0 (magenta 17 = no-draw baseline noise, < 40) |
+
+Vision (opened with `read`, counts agree on every leg): the default frame
+shows a thin yellow AABB between the two stone blocks on the End floor; the
+configured frame shows the same box in thick magenta (width 6) with a red
+`6` label over the top edge, a blue `1` at the far end and a green `1` at the
+near end (`XYZRGB`); the configured preview shows the magenta box and a large
+red `4` before any second click; the selftest frame is the same arena with no
+box and no labels at all. Two harness traps recorded: the launcher reuses its
+cached game unless `--rebuild` is passed (the first default run measured the
+old 0.2.3 binary — red axis lines — and was discarded), and the held tape's
+own texture counts a constant 234 yellow pixels at the bottom of every frame,
+so `count-colours.py` excludes the bottom 15%.
+
+### Ladder (pin `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`, via `build-slot.sh`)
+
+`cargo +1.99.1 test --locked --offline` **45 passed** (35 carried + 10 config/draw-box);
+clippy `-D warnings` exit 0; `cargo fmt --check` on both sources exit 0;
+`cargo horizon-mod check` exit 0 (198 items, made for 11cd443);
+`check measurements.hmod` exit 0 (0.2.4, 33,650 B, sha256 above);
+`fits … --build 11cd443…` exit 0 (`11cd443  made for`). Logs in
+`../_shared/evidence/measurements/config/sdk-*.log`. The forwarded remote
+`check` failed only at the wasm32 leg (`E0463`, target not installed on the
+far box), so that one step was re-run locally through a slot lease
+(`BUILD_LOCAL=1` scoped to check/fits, reason recorded here); a later remote
+`test` re-run also executed a stale 35-test copy of the port, so the captured
+ladder logs are the local scoped runs. `BUILD_LOCAL` was unset for all other
+steps.
+
+### Coverage
+
+| Family | Status |
+|---|---|
+| Drawn measuring box | `tested` — `e2e-config-default.log` (yellow 3022) and `e2e-config-configured.log` (magenta 7523) |
+| Drawn box absent when draw skipped | `tested` — `e2e-config-selftest.log` (`FAIL`/`EXIT:1`, no box colour) |
+| Live crosshair preview | `tested` — preview legs above (2064 yellow / 5463 magenta before any second click) |
+| Carried recipe `tape_measure.json` | `tested` — both default and configured logs (result x1, 3/1/2 consumed) |
+| Upstream draw config (all five keys) | `tested` — default file quoted in `e2e-config-default.log`; configured leg (magenta/XYZRGB/width 6/size 0.05); ranges + far switch unit-tested (`width_at`) |
+
+No changelog entry in the package beyond the version bump: the manifest
+description still says the original "reports as text instead", which the
+drawn box superseded in 0.2.3 — left for the publishing slice to rewrite.
+
+## Next slice
+
+Two unproven halves of the config just landed, both in the existing harness:
+(1) the far-width switch — `lineWidthMax` applies past 48 blocks
+(`DrawConfig::width_at`, unit-tested) but no in-game leg has measured a box
+that far away; (2) `RANDOM` line/text colours, resolved per box from its seed
+(unit-tested) but never seen in game. In-game assertion: a `CONFIGURED=2`
+leg writes `lineWidth = 2`, `lineWidthMax = 10`, `lineColor = "RANDOM"`,
+clicks A/B, then screenshots the box from a stand > 48 blocks from its centre
+and asserts with `count-colours.py` that exactly one dye family carries the
+box (>= 40 px, every other family at baseline) and that its pixel count
+matches the width-10 far leg within the near leg's width-2 count — with the
+inverted leg (stand at 20 blocks) counting the width-2 total. Logic tier, no
+new content; fits the existing `submit_custom_geometry` hook.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
