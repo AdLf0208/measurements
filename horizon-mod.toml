@@ -1,6 +1,6 @@
 id = "measurements"
 name = "Measurements"
-version = "0.2.6"
+version = "0.2.7"
 description = """A port of Measurements for Horizon: the tape measure places point A on the
 first right-click of a block and point B on the second, and reports the Euclidean distance with
 the per-axis deltas in the action bar; a shift-right-click removes the latest measurement. The

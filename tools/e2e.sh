@@ -394,9 +394,10 @@ centre_dist() {
 # bounded pose retry (re-aim + short wait, <=6 captures, final frame
 # asserted with unchanged thresholds; the preview's bar is read before
 # its screenshot). This leg runs first under CONFIGURED=2 so its
-# SELFTEST exit is its own verdict; afterwards the finished box is
-# sneak-cleared clicking NA in the Nether, NB/NA are removed and point
-# A (100,64,100) is restarted in the End, restoring exactly the only-A
+# SELFTEST exit is its own verdict; afterwards the dimbox sub-leg
+# teleports back to the End at the finished box's coords before any
+# click (the finished box must not draw there) and clicks End A, NB/NA
+# are removed in the Nether and that click leaves exactly the only-A
 # state the nether leg below expects (it sneak-clears that interim A).
 # (Its PNG variables are DIMRESET_*: never reuse another leg's variable
 # names -- the faraway collision lesson.)
@@ -404,6 +405,8 @@ centre_dist() {
 if [ "$CONFIGURED" = 2 ]; then
     DIMRESET_PREVIEW_PNG=${DIMRESET_PREVIEW_PNG:-$EVIDENCE/box-dimreset-preview.png}
     DIMRESET_PNG=${DIMRESET_PNG:-$EVIDENCE/box-dimreset-finished.png}
+    DIMBOX_STALE_PNG=${DIMBOX_STALE_PNG:-$EVIDENCE/box-dimbox-stale.png}
+    DIMBOX_AFTER_PNG=${DIMBOX_AFTER_PNG:-$EVIDENCE/box-dimbox-after.png}
     echo "== dimension-reset leg (first CONFIGURED=2 leg): only End A (100,64,100) is committed, NO clear; teleport to the sealed Nether arena and click NA (-100,1,-100) -- a fresh 'Point A: -100 1 -100' proves the dimension change dropped the End session, whereas a stale session would read 'Distance: 289.8 blocks (X: 200, Y: 63, Z: 200)' (sqrt(200^2+63^2+200^2)=289.774...); then aim at NB without clicking (preview CYAN), read the bar, then click NB to finish (Distance 7.3, X: 5, Y: 2, Z: 5) =="
     # Enter the Nether first and assert the dimension from `ctl state`:
     # `ctl block` reads the player's current dimension, and the arena
@@ -561,9 +564,108 @@ if [ "$CONFIGURED" = 2 ]; then
     dimreset_count=$(python3 "$PORT/tools/count-colours.py" "$DIMRESET_PNG") || fail "the dimreset finished PNG could not be parsed"
     echo "parsed dimreset finished frame (clicked NB): $dimreset_count"
     dimreset_cyan=$(field cyan "$dimreset_count")
+    # Dimbox sub-leg (the dimreset slice's `## Next slice`): the finished
+    # Nether box above must NOT draw in another dimension before the first
+    # click there (upstream renders a box only in its own dimension,
+    # `MeasurementBox.java:85-86`). Threshold stated before playing: the
+    # pre-click End frame's CYAN must be 0 (< 40 asserted, the harness's
+    # absence bound) -- the stale box is the very CYAN [6,3,6] box just
+    # measured at $dimreset_cyan pixels from the same coords/aim, so an
+    # unchecked draw would land at a comparable >= 40 here. Teleport to
+    # the End at those same coords (-102.5,3,-94.5; no floor there, so
+    # the entry loop re-teleports and the captures are prompt), assert
+    # `minecraft:the_end`, and screenshot before any click; then click
+    # the End arena block A (100,64,100) -- a fresh `Point A` -- and
+    # capture the same view again: the stale box must stay gone. Both
+    # captures carry the bounded brown pose retry.
+    echo "== dimbox sub-leg: finished Nether box CYAN [$dimreset_cyan px in the Nether frame]; teleport to the End at the same coords (-102.5,3,-94.5, dimension asserted the_end) and screenshot BEFORE any click -- CYAN must be 0 (< 40) while an unchecked stale box would draw >= 40 (same box, same aim); then click End A (100,64,100) for a fresh Point A and re-capture =="
+    dimbox_moved=false
+    for _ in $(seq 1 15); do
+        ctl command "execute in minecraft:the_end run tp @s -102.5 3 -94.5" >/dev/null
+        ctl wait 2
+        if [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_end" ]; then
+            dimbox_moved=true; break
+        fi
+    done
+    [ "$dimbox_moved" = true ] || fail "the player never entered the End for the dimbox sub-leg (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    echo "dimbox dimension asserted after entry: $(ctl state | jq -r '.dimension // "?"')"
+    ctl look-at -102.0 2.5 -102.0 >/dev/null || fail "cannot aim the camera at the centre in the End void (dimbox pre-click frame)"
+    ctl wait 2
+    ctl state | jq -c '{dimension, pos: .player.position, yaw, pitch}'
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_end" ] \
+        || fail "the player is not in the End at the dimbox pre-click frame (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    rm -f "$DIMBOX_STALE_PNG"
+    ctl screenshot "$DIMBOX_STALE_PNG" >/dev/null || fail "ctl screenshot failed (dimbox pre-click frame)"
+    [ -s "$DIMBOX_STALE_PNG" ] || fail "no dimbox pre-click screenshot was written to $DIMBOX_STALE_PNG"
+    echo "dimbox pre-click screenshot: $DIMBOX_STALE_PNG ($(stat -c %s "$DIMBOX_STALE_PNG") bytes)"
+    dimbox_tries=0
+    while [ "$dimbox_tries" -lt 6 ]; do
+        dimbox_now=$(python3 "$PORT/tools/count-colours.py" "$DIMBOX_STALE_PNG") || fail "the dimbox pre-click PNG could not be parsed (pose retry)"
+        dimbox_brown_now=$(field brown "$dimbox_now")
+        [ "$dimbox_brown_now" -lt 40 ] && break
+        dimbox_tries=$((dimbox_tries + 1))
+        echo "dimbox pre-click frame pose retry $dimbox_tries: brown=$dimbox_brown_now in the counted band; re-teleporting, re-aiming and recapturing"
+        ctl command "execute in minecraft:the_end run tp @s -102.5 3 -94.5" >/dev/null
+        ctl wait 2
+        ctl look-at -102.0 2.5 -102.0 >/dev/null || fail "cannot re-aim the camera at the centre in the End void (dimbox pose retry)"
+        ctl wait 2
+        rm -f "$DIMBOX_STALE_PNG"
+        ctl screenshot "$DIMBOX_STALE_PNG" >/dev/null || fail "ctl screenshot failed (dimbox pre-click frame, pose retry)"
+        [ -s "$DIMBOX_STALE_PNG" ] || fail "no dimbox pre-click screenshot was written to $DIMBOX_STALE_PNG (pose retry)"
+        echo "dimbox pre-click screenshot after pose retry $dimbox_tries: $DIMBOX_STALE_PNG ($(stat -c %s "$DIMBOX_STALE_PNG") bytes)"
+    done
+    # The first click in the End: End A must read a fresh `Point A`
+    # (the 0.2.6 reset at click time) and the stale box stays gone.
+    cli_click 100 100
+    dimbox_a_bar=$(action_bar)
+    echo "action bar after clicking End A (100,64,100) with no clear since the finished Nether box (dimbox leg): $dimbox_a_bar"
+    [ "$dimbox_a_bar" = "Point A: 100 64 100" ] \
+        || fail "the dimbox End A click read '$dimbox_a_bar', expected a fresh 'Point A: 100 64 100'"
+    dimbox_moved=false
+    for _ in $(seq 1 15); do
+        ctl command "execute in minecraft:the_end run tp @s -102.5 3 -94.5" >/dev/null
+        ctl wait 2
+        if [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_end" ]; then
+            dimbox_moved=true; break
+        fi
+    done
+    [ "$dimbox_moved" = true ] || fail "the player never re-entered the End for the dimbox after-click frame (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    ctl look-at -102.0 2.5 -102.0 >/dev/null || fail "cannot aim the camera at the centre in the End void (dimbox after-click frame)"
+    ctl wait 2
+    ctl state | jq -c '{dimension, pos: .player.position, yaw, pitch}'
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_end" ] \
+        || fail "the player is not in the End at the dimbox after-click frame (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    rm -f "$DIMBOX_AFTER_PNG"
+    ctl screenshot "$DIMBOX_AFTER_PNG" >/dev/null || fail "ctl screenshot failed (dimbox after-click frame)"
+    [ -s "$DIMBOX_AFTER_PNG" ] || fail "no dimbox after-click screenshot was written to $DIMBOX_AFTER_PNG"
+    echo "dimbox after-click screenshot: $DIMBOX_AFTER_PNG ($(stat -c %s "$DIMBOX_AFTER_PNG") bytes)"
+    dimbox_tries=0
+    while [ "$dimbox_tries" -lt 6 ]; do
+        dimbox_now=$(python3 "$PORT/tools/count-colours.py" "$DIMBOX_AFTER_PNG") || fail "the dimbox after-click PNG could not be parsed (pose retry)"
+        dimbox_brown_now=$(field brown "$dimbox_now")
+        [ "$dimbox_brown_now" -lt 40 ] && break
+        dimbox_tries=$((dimbox_tries + 1))
+        echo "dimbox after-click frame pose retry $dimbox_tries: brown=$dimbox_brown_now in the counted band; re-teleporting, re-aiming and recapturing"
+        ctl command "execute in minecraft:the_end run tp @s -102.5 3 -94.5" >/dev/null
+        ctl wait 2
+        ctl look-at -102.0 2.5 -102.0 >/dev/null || fail "cannot re-aim the camera at the centre in the End void (dimbox after-click pose retry)"
+        ctl wait 2
+        rm -f "$DIMBOX_AFTER_PNG"
+        ctl screenshot "$DIMBOX_AFTER_PNG" >/dev/null || fail "ctl screenshot failed (dimbox after-click frame, pose retry)"
+        [ -s "$DIMBOX_AFTER_PNG" ] || fail "no dimbox after-click screenshot was written to $DIMBOX_AFTER_PNG (pose retry)"
+        echo "dimbox after-click screenshot after pose retry $dimbox_tries: $DIMBOX_AFTER_PNG ($(stat -c %s "$DIMBOX_AFTER_PNG") bytes)"
+    done
+    dimbox_stale_count=$(python3 "$PORT/tools/count-colours.py" "$DIMBOX_STALE_PNG") || fail "the dimbox pre-click PNG could not be parsed"
+    echo "parsed dimbox pre-click frame (End, same coords, no click yet): $dimbox_stale_count"
+    dimbox_stale_cyan=$(field cyan "$dimbox_stale_count")
+    dimbox_after_count=$(python3 "$PORT/tools/count-colours.py" "$DIMBOX_AFTER_PNG") || fail "the dimbox after-click PNG could not be parsed"
+    echo "parsed dimbox after-click frame (End, after the fresh Point A click): $dimbox_after_count"
+    dimbox_after_cyan=$(field cyan "$dimbox_after_count")
     if [ "$SELFTEST" = 1 ]; then
         [ "$dimreset_pre_cyan" -lt 40 ] && [ "$dimreset_cyan" -lt 40 ] \
             || fail "SELFTEST skipped the submits but the dimreset frames still carry CYAN (preview cyan=$dimreset_pre_cyan; finished cyan=$dimreset_cyan): the counter is not measuring the draw"
+        [ "$dimbox_stale_cyan" -lt 40 ] && [ "$dimbox_after_cyan" -lt 40 ] \
+            || fail "SELFTEST skipped the submits but the dimbox frames still carry CYAN (pre-click cyan=$dimbox_stale_cyan; after-click cyan=$dimbox_after_cyan): the counter is not measuring the draw"
         for fam in yellow magenta orange lime pink light_blue purple brown blue green red; do
             v=$(field "$fam" "$dimreset_pre_count")
             [ "$v" -lt 40 ] \
@@ -571,8 +673,14 @@ if [ "$CONFIGURED" = 2 ]; then
             v=$(field "$fam" "$dimreset_count")
             [ "$v" -lt 40 ] \
                 || fail "SELFTEST skipped the submits but the dimreset finished frame carries $v $fam pixels (expected < 40; frame: $dimreset_count)"
+            v=$(field "$fam" "$dimbox_stale_count")
+            [ "$v" -lt 40 ] \
+                || fail "SELFTEST skipped the submits but the dimbox pre-click frame carries $v $fam pixels (expected < 40; frame: $dimbox_stale_count)"
+            v=$(field "$fam" "$dimbox_after_count")
+            [ "$v" -lt 40 ] \
+                || fail "SELFTEST skipped the submits but the dimbox after-click frame carries $v $fam pixels (expected < 40; frame: $dimbox_after_count)"
         done
-        echo "selftest observation (dimreset): with submit_custom_geometry skipped neither frame holds CYAN (preview cyan=$dimreset_pre_cyan; finished cyan=$dimreset_cyan), every other saturated family < 40"
+        echo "selftest observation (dimreset+dimbox): with submit_custom_geometry skipped neither dimreset frame holds CYAN (preview cyan=$dimreset_pre_cyan; finished cyan=$dimreset_cyan) and neither dimbox End frame does either (pre-click cyan=$dimbox_stale_cyan; after-click cyan=$dimbox_after_cyan), every other saturated family < 40"
         echo "FAIL: SELFTEST: the dimreset draw was skipped and no frame carried CYAN, so the inverted assertion fails as required"
         exit 1
     fi
@@ -588,29 +696,33 @@ if [ "$CONFIGURED" = 2 ]; then
         [ "$v" -lt 40 ] \
             || fail "the dimreset finished frame carries $v $fam pixels besides cyan=$dimreset_cyan (expected < 40; frame: $dimreset_count)"
     done
+    [ "$dimbox_stale_cyan" -lt 40 ] \
+        || fail "STALE FINISHED BOX IN THE WRONG DIMENSION: the dimbox pre-click End frame (same coords -102.5,3,-94.5, dimension asserted minecraft:the_end, no click yet) carries CYAN=$dimbox_stale_cyan pixels (expected 0, < 40 asserted; the same CYAN [6,3,6] box measured $dimreset_cyan in the Nether) -- the finished Nether box still draws in the End between teleport and first click, whereas upstream renders a box only in its own dimension (MeasurementBox.java:85-86); frame: $dimbox_stale_count"
+    [ "$dimbox_after_cyan" -lt 40 ] \
+        || fail "the dimbox after-click End frame carries CYAN=$dimbox_after_cyan pixels (expected 0, < 40 asserted) after the fresh Point A click -- the stale finished box came back; frame: $dimbox_after_count"
+    for fam in yellow magenta orange lime pink light_blue purple brown blue green red; do
+        v=$(field "$fam" "$dimbox_stale_count")
+        [ "$v" -lt 40 ] \
+            || fail "the dimbox pre-click frame carries $v $fam pixels besides cyan=$dimbox_stale_cyan (expected < 40; frame: $dimbox_stale_count)"
+        v=$(field "$fam" "$dimbox_after_count")
+        [ "$v" -lt 40 ] \
+            || fail "the dimbox after-click frame carries $v $fam pixels besides cyan=$dimbox_after_cyan (expected < 40; frame: $dimbox_after_count)"
+    done
+    echo "DIMBOX: the finished Nether box does not draw in the End at the same coords before any click (pre-click CYAN=$dimbox_stale_cyan, expected 0) nor after the fresh End A click ('$dimbox_a_bar'; after-click CYAN=$dimbox_after_cyan), every other saturated family < 40 in both End frames"
     echo "DIMRESET: clicking NA with only the End A committed read a fresh '$dimreset_a_bar' (no clear, not the stale 289.8 Distance); aiming at NB without clicking previewed CYAN ($dimreset_pre_cyan pixels) with the bar still only '$dimreset_pre_bar'; clicking NB finished it ('$dimreset_bar') and the box [6,3,6] carries CYAN again ($dimreset_cyan pixels), every other saturated family < 40"
-    # Restore the only-A state the nether leg expects: sneak-clear the
-    # finished dimreset box (clicking its start NA), remove NB/NA,
-    # restart point A (fresh bar window).
-    ctl command "execute in minecraft:the_nether run tp @s -99.5 1 -98.5" >/dev/null
+    # Restore the only-A state the nether leg expects. The dimbox End A
+    # click above already did the session half: a click in another
+    # dimension clears both sessions (0.2.6) and starts the fresh End A,
+    # so the finished Nether box is gone from both halves and only the
+    # End A (100,64,100) is committed -- exactly the interim state the
+    # nether leg sneak-clears. All that remains is removing NA/NB in the
+    # Nether (no tape click there: one would clear the End A again).
+    ctl command "execute in minecraft:the_nether run tp @s -100.5 2 -100.5" >/dev/null
     ctl wait 2
-    ctl key shift down >/dev/null
-    ctl wait 3
-    [ "$(sneaking)" = "true" ] || fail "the player is not sneaking (dimreset restore)"
-    ctl interact -100 1 -100 south >/dev/null || fail "cannot sneak-click block NA (dimreset restore)"
-    ctl wait 3
-    ctl key shift up >/dev/null
-    ctl wait 2
-    dimreset2_cleared=$(action_bar)
-    echo "action bar after the sneak click (dimreset restore): $dimreset2_cleared"
-    [ "$dimreset2_cleared" = "Measurement cleared" ] || fail "the dimreset restore read '$dimreset2_cleared', expected 'Measurement cleared'"
     ctl command "execute in minecraft:the_nether run setblock -105 3 -105 minecraft:air" >/dev/null
     ctl command "execute in minecraft:the_nether run setblock -100 1 -100 minecraft:air" >/dev/null
     ctl wait 4
-    cli_click 100 100
-    dimreset_restored=$(action_bar)
-    echo "action bar after restarting point A (dimreset restore): $dimreset_restored"
-    [ "$dimreset_restored" = "Point A: 100 64 100" ] || fail "the dimreset restore point A read '$dimreset_restored', expected 'Point A: 100 64 100'"
+    echo "dimreset/dimbox restore: NA/NB removed in the Nether; the dimbox End A click ('$dimbox_a_bar') already restarted point A in the End, restoring exactly the only-A state the nether leg expects"
 fi
 
 # ---------------------------------------------------------------------------

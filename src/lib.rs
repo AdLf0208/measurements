@@ -46,7 +46,21 @@ struct PlayerMeasurements {
 /// The client half: the boxes to draw. A LAN guest and a LAN host each keep their own process
 /// copy, so the client map draws only the boxes this client made.
 struct ClientBoxes {
+    /// The dimension the mirrored clicks were made in, as `namespace:path`.
+    /// Upstream renders a box only in its own dimension
+    /// (`MeasurementBox.java:85-86`), so `submit_custom_geometry` draws
+    /// these boxes only while the client is in this dimension: a finished
+    /// box must not appear in a new dimension between the teleport and
+    /// the first click there (the dimbox slice).
+    dimension: String,
     session: Session,
+}
+
+/// Whether the client boxes tagged `dimension` may be drawn while the
+/// client is in `current`: upstream draws a box only in the dimension it
+/// was made in (`MeasurementBox.java:85-86`).
+fn draws_in(boxes: &ClientBoxes, current: &str) -> bool {
+    boxes.dimension == current
 }
 
 /// Every player's measurements, keyed by UUID. Upstream keeps one process-wide client list
@@ -93,9 +107,11 @@ impl State {
         }
         let reply = held.session.click(at, sneaking);
         let drawn = self.client.entry(uuid).or_insert_with(|| ClientBoxes {
+            dimension: dimension.to_owned(),
             session: Session::new(),
         });
         if dimension_changed {
+            drawn.dimension = dimension.to_owned();
             drawn.session.clear();
         }
         drawn.session.click(at, sneaking);
@@ -228,7 +244,7 @@ impl Hooks for Mod {
     /// from level state here.
     fn submit_custom_geometry(
         &self,
-        _host: &dyn ClientHost,
+        host: &dyn ClientHost,
         event: &mut SubmitCustomGeometryEvent<'_>,
     ) {
         if box_drawing_skipped() {
@@ -255,6 +271,16 @@ impl Hooks for Mod {
             let Some(own) = state.client.values().next() else {
                 return;
             };
+            // Upstream renders a box only in its own dimension
+            // (`MeasurementBox.java:85-86`): between a teleport and the
+            // first click in the new dimension the mirrored session
+            // still holds the old dimension's finished box, and drawing
+            // it here would show that box in the wrong dimension (the
+            // dimbox slice measured exactly that). The session is kept;
+            // only the draw is gated.
+            if !draws_in(own, host.dimension()) {
+                return;
+            }
             let config = state.draw_config;
             let camera = event.view.camera;
             let mut lines = Vec::new();
@@ -452,5 +478,45 @@ mod tests {
         assert_eq!(boxes.len(), 1, "boxes: {boxes:?}");
         assert_eq!(boxes[0].centre, [-102.0, 2.5, -102.0], "boxes: {boxes:?}");
         assert_eq!(boxes[0].seed(), 0x8071_4ebd_0770_3359, "boxes: {boxes:?}");
+    }
+
+    #[test]
+    fn a_finished_box_draws_only_in_its_own_dimension() {
+        // The dimbox e2e scenario at unit level: finish the Nether
+        // NA -> NB box, then (no click anywhere) ask whether it may draw
+        // in the End. It must not -- upstream renders a box only in its
+        // own dimension (`MeasurementBox.java:85-86`) -- while the
+        // session itself stays intact for a return to the Nether.
+        let mut state = State::default();
+        state.apply_click(7, "minecraft:the_nether", Point::new(-100, 1, -100), false);
+        state.apply_click(7, "minecraft:the_nether", Point::new(-105, 3, -105), false);
+        {
+            let drawn = &state.client[&7];
+            assert_eq!(drawn.dimension, "minecraft:the_nether");
+            assert!(
+                draws_in(drawn, "minecraft:the_nether"),
+                "the finished box draws in its own dimension"
+            );
+            assert!(
+                !draws_in(drawn, "minecraft:the_end"),
+                "the finished Nether box must not draw in the End before any click there"
+            );
+            assert_eq!(
+                drawn.session.draw_boxes().len(),
+                1,
+                "the filter is at the draw gate; the session keeps the box"
+            );
+        }
+        // The tag follows the clicks: a click in the End retags (and, per
+        // the dimreset slice, clears the finished Nether box).
+        state.apply_click(7, "minecraft:the_end", Point::new(100, 64, 100), false);
+        let drawn = &state.client[&7];
+        assert_eq!(drawn.dimension, "minecraft:the_end");
+        assert!(draws_in(drawn, "minecraft:the_end"));
+        assert!(!draws_in(drawn, "minecraft:the_nether"));
+        assert!(
+            drawn.session.draw_boxes().is_empty(),
+            "the End click cleared the finished Nether box"
+        );
     }
 }

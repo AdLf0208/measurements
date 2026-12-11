@@ -3197,31 +3197,119 @@ reads a fresh `Point A`, the NB preview and finished box draw CYAN."
 
 Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
 
+## Slice — finished boxes do not draw in a different dimension (0.2.7, 2026-12-11, SDK 11cd443)
+
+Proves and fixes the dimreset slice's `## Next slice` gap: a *finished*
+box from the old dimension drew between the teleport and the first
+click in the new one, while upstream renders a box only in its own
+dimension (`MeasurementBox.java:85-86`, `46-49`). The stale box
+measured in game, so the package bumps to **0.2.7** (**35,767 B**,
+sha256
+`e7041d0ea2541b368a5cc852f1fcd47200398cb600c0537f104152dea11a8581`, was
+0.2.6 35,065 B `8e0a0169…a6a1`; recomputed on disk this slice). Only
+`src/lib.rs`, `tools/e2e.sh` (the dimbox sub-leg, not packaged) and the
+version strings changed.
+
+**Gate surface (grepped at the pin).** `ClientBoxes`
+(`src/lib.rs:48-55`) now carries the dimension its mirrored clicks were
+made in; `draws_in` (`src/lib.rs:62-63`) is the pure filter;
+`submit_custom_geometry` (`src/lib.rs:245-281`) draws a player's boxes
+only while `host.dimension()` equals the tag;
+`State::apply_click` (`src/lib.rs:109-114`) retags the mirror on a
+dimension change. No `blocked(<symbol>)`: `ConfigHost::dimension()`
+exists at this call site.
+
+**TDD red first.** `tests::a_finished_box_draws_only_in_its_own_dimension`
+(`src/lib.rs:484`): a finished Nether box must draw in the Nether and
+not in the End before any End click, then draw in the End after the
+End click retags it. Red against the extracted-but-ungated
+`draws_in`: **47 passed, 1 failed**, exit 101, panic "the finished
+Nether box must not draw in the End before any click there"
+(`evidence/measurements/dimbox/sdk-test-red.log`). Green after the
+gate: **48 passed**.
+
+**Stale derivation (stated before playing).** The same run's finished
+Nether frame carries **cyan 1113** for the NA→NB box (centre
+[−102.0, 2.5, −102.0]). Teleporting to the End at the same coordinates
+(−102.5,3,−94.5, dimension asserted `minecraft:the_end`) and aiming at
+the same centre before any click, an unchecked stale box would draw
+that same geometry through the walls — cyan ≥ 40 by the campaign
+threshold; the fixed port must read cyan **0** (every saturated family
+< 40). The harness log line states both numbers before the capture.
+
+| Leg | Command | Result | Parsed frames |
+|---|---|---|---|
+| default | `CONFIGURED=2 … run measurements` | `PASS` + `EXIT:0` | pre-click End frame (same coords, dimension `minecraft:the_end` asserted, **no click yet**): cyan **0**, every other saturated family 0; after clicking End A (100,64,100) — bar fresh `Point A: 100 64 100` — frame cyan **0** again; same run re-proves dimreset (preview cyan 1105, finished cyan 1113), nether (1233/1127) and every prior leg plus the carried recipe |
+| inverted | `SELFTEST=1 CONFIGURED=2 …` | `FAIL` + `EXIT:1` | dimreset preview/finished cyan **0**/0 and both dimbox End frames cyan **0**/0 (`FAIL: SELFTEST: the dimreset draw was skipped and no frame carried CYAN …`) |
+
+Vision (all four final PNGs opened with `read`, recounts agree — cyan
+0 in every frame): `box-dimbox-stale-default.png` (1,180,127 B, sha256
+`0337c167…8d12fa5a`) shows the dark End void at the Nether box's
+coordinates, crosshair centre-screen, chat showing the teleports to
+−102.5,3,−94.5, and **no box at all**; `box-dimbox-after-default.png`
+(1,227,099 B, `2abee2f4…3d8256cc`) is the same void after the End A
+click, the fading `Point A: 100 64 100` bar above the chat band, still
+no box. Both selftest frames (1,225,492 B / 1,225,905 B) are the same
+scenes with neither box. Attempt frames are kept beside them
+(`box-dimbox-*-attempt2.png`, cyan 0). Logs and frames:
+`../_shared/evidence/measurements/dimbox/`
+(`e2e-dimbox-default.log`, `e2e-dimbox-selftest.log`, `sdk-*.log`).
+
+**Ladder (pin `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`, via
+`build-slot.sh`):** `cargo +1.99.1 test --locked --offline` **48
+passed**; clippy `-D warnings` exit 0; `cargo fmt --check` (both
+sources) exit 0; `cargo horizon-mod check` exit 0 (198 items, made
+for 11cd443, native + wasm32 legs); `check measurements.hmod` exit 0
+(0.2.7, sha above); `fits … --build 11cd443…` exit 0 (`11cd443  made
+for`); two package builds, the checked sha matching the file on disk.
+`BUILD_LOCAL` was unset for test/clippy/fmt and both e2e legs
+(forwarded); it was set scoped to the package `build`/`check`/`fits`
+steps only (local slot paths in `sdk-check.log`), with
+`HORIZON_SDK_BASE=ports/_shared/sdk/11cd443/channel`. The
+pre-existing empty `repin-11cd443/e2e-recipe-selftest.log` was
+regenerated genuinely this slice (`RECIPE_SELFTEST=1` → `FAIL` +
+`EXIT:1`, correct layout crafted `tape_measure x1`, invoked from the
+port dir as `bash tools/e2e.sh` with the launcher env exported through
+a slot lease).
+
+Gates: `check-slice.py measurements --strict` exit 0;
+`check-e2e-logs.py measurements --strict` exit 0 (logs=61, ok=61).
+
+### Coverage
+
+| Family | Status |
+|---|---|
+| Dimension-change session reset (server + client mirror) | `tested` — dimreset slice (0.2.6) |
+| Finished box drawn only in its own dimension — between teleport and first click | `tested` — this slice (0.2.7): finished Nether box cyan 1113 in the Nether, cyan **0** in the End at the same coords before any click and after the fresh `Point A: 100 64 100` click; `SELFTEST=1` every frame 0; unit test `a_finished_box_draws_only_in_its_own_dimension` (red first) |
+
+**Changelog for 0.2.7** (for the publishing slice): "A finished
+measurement box no longer draws in a different dimension between the
+teleport and the first click there. The client boxes are tagged with
+the dimension they were mirrored in and `submit_custom_geometry` only
+draws them in that dimension (upstream renders a box only in its own
+dimension); measured in game — the finished Nether box (cyan 1113 in
+the Nether) reads cyan 0 in the End at the same coordinates before any
+click, and stays gone after the fresh End point-A click."
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
 ## Next slice
 
-The reset now clears both halves **at the first click** in the new
-dimension, but a *finished* box from the old dimension still draws
-between the teleport and that first click: `submit_custom_geometry`
-submits the client session's boxes with no dimension check, while
-upstream renders a box only in its own dimension
-(`MeasurementBox.java:85-86`, recorded in the semantics table above) —
-attempt 1's magenta edge was exactly such a stale finished box drawn
-in the Nether. In-game assertion: under `CONFIGURED=2`, finish the
-dimreset Nether box (cyan 1113 frame), sneak-clear nothing, teleport
-back to the End and stand at the same coordinates the box occupies
-(−102.5,3,−94.5 in the End void, dimension asserted `minecraft:the_end`
-from `ctl state`), aim at the centre [−102.0, 2.5, −102.0] and
-screenshot **before any click**: CYAN must be 0 (every saturated family
-< 40) while the stale finished box would draw cyan ≥ 40 there today;
-then click the End arena block A (100,64,100) — bar must read fresh
-`Point A: 100 64 100` and the stale box must stay gone in a second
-frame. `SELFTEST=1` every frame 0 (`FAIL`/`EXIT:1`). Feasibility
-starting point: tag `ClientBoxes` with the dimension its clicks were
-mirrored in (known in `State::apply_click`) and compare against the
-client host's current dimension in `submit_custom_geometry`
-(`ConfigHost::dimension()` at the pin) — if the measured frame shows
-the stale box, that is a second measured defect in the same family:
-TDD-fix minimally and bump. Logic tier. (Separately, the manifest
+The finished-box half of the cross-dimension draw is gated, but the
+*unfinished* half has no in-game proof: `draws_in` gates the whole
+client session (preview included), yet every preview frame so far was
+taken in the dimension its point A was clicked in. In-game assertion
+(evidence-only slice; no `src/` change expected): under
+`CONFIGURED=2`, in the dimreset Nether arena click NA only (bar `Point
+A: -100 1 -100`), aim NB without clicking (preview control: cyan ≥ 40,
+the dimreset run measured 1105); then, **without clicking or clearing
+again**, teleport to the End at the same coordinates (−102.5,3,−94.5,
+dimension asserted `minecraft:the_end`), place/confirm a stone block
+in the End at NB's coordinates (−105,3,−105) read back as stone, aim
+at it without clicking: cyan must be 0 (every saturated family < 40)
+while the stale preview would draw ≥ 40 there; then click that End
+block — bar must read fresh `Point A: -105 3 -105`. `SELFTEST=1` every
+frame 0 (`FAIL`/`EXIT:1`). Logic tier. (Separately, the manifest
 description still says the original "reports as text instead",
 superseded in 0.2.3 — left for the publishing slice, as every slice
 since has recorded.)
