@@ -118,7 +118,10 @@ is declared.
    (`BoxHandler.java:12-13`). The port keys sessions by player UUID, clears on a
    dimension change, and prunes a session one tick after a player leaves (no
    quit hook at the pin). The login/logout clear is therefore replaced by the
-   prune.
+   prune. The client mirror now clears with the server session on a dimension
+   change too — measured and fixed in the dimension-reset slice below (0.2.6);
+   before that fix only the server half reset, so the drawn box completed the
+   stale cross-dimension measurement.
 4. **Shift-click removes the latest measurement, not necessarily all.** This
    is upstream's `undo` (`BoxHandler.java:43-47`). With two stored
    measurements the first shift reports `Measurement undone (1 left)` and a
@@ -1073,17 +1076,2154 @@ which the drawn box superseded in 0.2.3 — left for the publishing slice.
 
 Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
 
+## Slice — two finished RANDOM boxes in one frame (evidence-only, 2026-12-10, SDK 11cd443)
+
+Proves `RANDOM` resolves **per box** with both boxes on screen at once (each
+colour had only been proven alone: preview pink, finished light_blue).
+**No `src/` or package byte changed**: `measurements.hmod` **34,300 B**,
+sha256 `f6265c814435e34206e0befb25f878676bf1c26a47e8f7dca7dcb78e57d359bf`,
+version stays 0.2.5. Only the e2e harness changed (`tools/e2e.sh`, two-box
+leg under `CONFIGURED=2`, not packaged).
+
+**Seed derivation (re-derived from the current code, not trusted from the
+summary).** `DrawBox::seed` (`src/runtime.rs`): FNV-1a over the centre
+components' and lengths' little-endian bytes, finished with Murmur3
+`fmix64`; `LineColour::Random` indexes `Dye::ALL` by `seed % 16`
+(`Dye::ALL[3] = LightBlue`, `[13] = Green`). Recomputing the algorithm
+independently for the two arena boxes:
+
+| Box | Centre | Lengths | Seed | `% 16` | Dye |
+|---|---|---|---|---:|---|
+| 1: (100,64,100)→(105,64,100) | [103.0, 64.5, 100.5] | [6, 1, 1] | `0x7568ec072295d0d3` | 3 | `LIGHT_BLUE` |
+| 2: (100,64,100)→(100,64,105) | [100.5, 64.5, 103.0] | [1, 1, 6] | `0xc6d2c04b71d248ed` | 13 | `GREEN` |
+
+Box 1 matches the pinned assertion in
+`random_box_colours_vary_between_boxes`; the same recomputation reproduces
+the preview box's pinned `PINK` (seed `0xd0fe5a6217750e56`, `% 16 = 6`), so
+the derivation is checked against two known pins before it is trusted for
+box 2. Box 2's pin was **not** added to `runtime.rs`: a test-only byte
+change would alter the 0.2.5 package on a slice whose brief is
+evidence-only with the package sha unchanged (no defect measured).
+
+**Harness.** Under `CONFIGURED=2` (`lineColor`/`textColor` RANDOM, widths
+2/10), after the preview screenshot: block C is removed, block D
+(100,64,105) is placed, box 1 is finished (action bar
+`Distance: 5.0 blocks (X: 5, Y: 0, Z: 0)`), then box 2 from the same point A
+(`Distance: 5.0 blocks (X: 0, Y: 0, Z: 5)`), and one near screenshot is
+taken from the proven level stand (102.5, 66, 110.5) aimed at
+(102.0, 64.5, 102.0). Afterwards D is removed, both boxes are sneak-cleared
+(`Measurement undone (1 left)`, then `Measurement cleared` — asserted) and
+point A is restarted, restoring the state the preview/finished legs expect.
+A diagonal stand first tried pitched the held tape's brown handle into the
+counted band (948 brown pixels in the discarded frame); the level stand
+counts brown=0.
+
+| Leg | Command | Result | Parsed two-box frame |
+|---|---|---|---|
+| default | `CONFIGURED=2 launcher-game.sh run measurements` | `PASS` + `EXIT:0`, `EXIT:0` | light_blue **1910**, green **1188**, every other saturated family 0 |
+| inverted | `SELFTEST=1 CONFIGURED=2 …` | `FAIL` + `EXIT:1` | light_blue **0**, green **0** |
+
+Vision (opened with `read`, counts agree on both legs): the default frame
+(`box-twobox-default.png`, 822,651 B) shows the End arena floor and the two
+stone end blocks with **both** AABBs in one frame — the light-blue box
+running east from the shared corner block and the green box running toward
+the camera from the same corner — labels included; the selftest frame
+(`box-twobox-selftest.png`, 821,382 B) is the same scene and camera with
+neither box. The same default run re-proves the prior legs in one run:
+preview pink 1264, near light_blue 2971, far-width mid 420 at 44.1 blocks
+vs far 1304 at 52.1 blocks (> 1.5×), and the carried recipe crafted
+(3 gray wool / 1 iron ingot / 2 yellow wool consumed, grid empty).
+Logs and frames: `../_shared/evidence/measurements/twobox/`
+(`e2e-twobox-default.log`, `e2e-twobox-selftest.log`, `sdk-*.log`).
+
+**Ladder (pin `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`, via
+`build-slot.sh`):** `cargo +1.99.1 test --locked --offline` **46 passed**;
+clippy `-D warnings` exit 0; `cargo fmt --check` (both sources) exit 0;
+`cargo horizon-mod check` exit 0 (198 items, made for 11cd443, native +
+wasm32 legs); `check measurements.hmod` exit 0 (0.2.5, sha above);
+`fits … --build 11cd443…` exit 0 (`11cd443  made for`).
+`BUILD_LOCAL` was unset for test/clippy/fmt (forwarded to the remote
+runner); it was set scoped to the `check`/`fits` steps only, because the
+forwarded remote `check` lacks the wasm32 target (the config slice's
+recorded reason), with
+`HORIZON_SDK_BASE=ports/_shared/sdk/11cd443/channel`.
+
+Gates: `check-slice.py measurements --strict` exit 0;
+`check-e2e-logs.py measurements --strict` exit 0 (logs=25, ok=25;
+the pre-existing empty `repin-11cd443/e2e-recipe-selftest.log` was
+regenerated genuinely for this gate — `RECIPE_SELFTEST=1` →
+`FAIL`/`EXIT:1`, correct layout crafted `tape_measure x1`).
+
+### Coverage (updates the farwidth slice's RANDOM row)
+
+| Family | Status |
+|---|---|
+| Upstream draw config: RANDOM line/text colour per box | `tested` — preview pink alone and finished light_blue alone (farwidth slice), and now **both finished boxes in one frame**: box 1 light_blue 1910 + box 2 green 1188, every other saturated family 0; `SELFTEST=1` counts both 0 (`FAIL`/`EXIT:1`) |
+
+No changelog entry: the package is unchanged (evidence-only slice; see the
+2026-11-21 ruling in `AGENTS.md`). Version stays 0.2.5.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+## Slice — finished box + live preview in one frame (evidence-only, 2026-12-10, SDK 11cd443)
+
+Proves a finished box persists while a *new* measurement previews, each
+seeded independently under `RANDOM` (so far the preview frame held only the
+preview, and the finished frames only finished boxes). **No `src/` or
+package byte changed**: `measurements.hmod` **34,300 B**, sha256
+`f6265c814435e34206e0befb25f878676bf1c26a47e8f7dca7dcb78e57d359bf`,
+version stays 0.2.5. Only the e2e harness changed (`tools/e2e.sh`,
+finished+preview leg under `CONFIGURED=2`, not packaged).
+
+**Seed derivation (re-derived from the current code, not trusted from the
+summary).** `DrawBox::seed` (`src/runtime.rs:626`): FNV-1a over the centre
+components' and lengths' little-endian bytes, finished with Murmur3
+`fmix64`; `LineColour::Random` indexes `Dye::ALL` by `seed % 16`
+(`src/runtime.rs:436`; `ALL[3] = LightBlue`, `ALL[6] = Pink`). Independent
+recomputation of the algorithm:
+
+| Box | Centre | Lengths | Seed | `% 16` | Dye |
+|---|---|---|---|---:|---|
+| finished (100,64,100)→(105,64,100) | [103.0, 64.5, 100.5] | [6, 1, 1] | `0x7568ec072295d0d3` | 3 | `LIGHT_BLUE` |
+| preview (100,64,100)→(103,64,100) | [102.0, 64.5, 100.5] | [4, 1, 1] | `0xd0fe5a6217750e56` | 6 | `PINK` |
+
+Both match the pins in `random_box_colours_vary_between_boxes`
+(`src/runtime.rs:1316`), and the same recomputation reproduces box 2's
+`GREEN` (`0xc6d2c04b71d248ed`, % 16 = 13) from the two-box slice, so the
+derivation is checked against three known pins before it is trusted.
+
+**Harness.** After the preview screenshot (only A committed, C placed):
+click B to finish box 1 (action bar `Distance: 5.0 blocks (X: 5, Y: 0,
+Z: 0)` asserted), click A again to restart (`Point A: 100 64 100`
+asserted), stand at the preview stand (101.5, 64, 104.5), aim at C's centre
+(`looking-at` stone at [103,64,100], distance 4.03) **without clicking**,
+and screenshot. The leg runs before the two-box leg so its `SELFTEST`
+exit is this leg's own verdict. Afterwards the unfinished measurement is
+sneak-popped (`Measurement undone (1 left)`), then the finished box
+(`Measurement cleared`), then point A restarted — all asserted —
+restoring the only-A state the legs below expect.
+
+| Leg | Command | Result | Parsed finished+preview frame |
+|---|---|---|---|
+| default | `CONFIGURED=2 launcher-game.sh run measurements` | `PASS` + `EXIT:0` | light_blue **1013**, pink **2041**, every other saturated family 0 |
+| inverted | `SELFTEST=1 CONFIGURED=2 …` | `FAIL` + `EXIT:1` | light_blue **0**, pink **0** |
+
+Vision (opened with `read`, counts agree on both legs): the default frame
+(`box-finished-preview-default.png`, 850,166 B, sha256 `610266f7…bb00a`)
+shows the End arena with **both** boxes in one frame — the pink preview
+A→C with its pink `4` label and the crosshair on C, and the light-blue
+finished box continuing from C to B with its `6` label and end plane at
+the B block; the overlapping A→C segment carries the preview's lines. The
+selftest frame (`box-finished-preview-selftest.png`, 851,865 B, sha256
+`092502bd…86c5`) is the same scene and camera with the crosshair on C and
+neither box. The same default run re-proves the prior legs in one run:
+preview pink 1411, two-box light_blue 2633 + green 1338, near light_blue
+3008, far-width mid 416 at 44.1 blocks vs far 1304 at 52.1 blocks, and the
+carried recipe crafted (3 gray wool / 1 iron ingot / 2 yellow wool
+consumed, grid empty). Logs and frames:
+`../_shared/evidence/measurements/finished-preview/`
+(`e2e-finished-preview-default.log`, `e2e-finished-preview-selftest.log`,
+`sdk-*.log`).
+
+**Ladder (pin `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`, via
+`build-slot.sh`):** `cargo +1.99.1 test --locked --offline` **46 passed**;
+clippy `-D warnings` exit 0; `cargo fmt --check` (both sources) exit 0;
+`cargo horizon-mod check` exit 0 (198 items, made for 11cd443, native +
+wasm32 legs); `check measurements.hmod` exit 0 (0.2.5, sha above);
+`fits … --build 11cd443…` exit 0 (`11cd443  made for`).
+`BUILD_LOCAL` was unset for test/clippy/fmt (forwarded to the remote
+runner); it was set scoped to the `check`/`fits` steps only, because the
+forwarded remote `check` lacks the wasm32 target (the config slice's
+recorded reason), with
+`HORIZON_SDK_BASE=ports/_shared/sdk/11cd443/channel`.
+
+Gates: `check-slice.py measurements --strict` exit 0;
+`check-e2e-logs.py measurements --strict` exit 0 (logs=27, ok=27;
+the pre-existing empty `repin-11cd443/e2e-recipe-selftest.log` was
+regenerated genuinely for this gate — `RECIPE_SELFTEST=1` →
+`FAIL`/`EXIT:1`, correct layout crafted `tape_measure x1`).
+
+### Coverage (updates the farwidth slice's RANDOM row)
+
+| Family | Status |
+|---|---|
+| Upstream draw config: RANDOM line/text colour per box | `tested` — preview pink alone, finished light_blue alone, both finished boxes in one frame (two-box slice), and now **a finished box and the live preview in one frame**: light_blue 1013 + pink 2041, every other saturated family 0; `SELFTEST=1` counts both 0 (`FAIL`/`EXIT:1`) |
+
+No changelog entry: the package is unchanged (evidence-only slice; see the
+2026-11-21 ruling in `AGENTS.md`). Version stays 0.2.5.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+## Slice — live preview retargets with the crosshair (evidence-only, 2026-12-10, SDK 11cd443)
+
+Proves the live preview follows the crosshair from one target to another
+**without a click committing anything**. **No `src/` or package byte
+changed**: `measurements.hmod` **34,300 B**, sha256
+`f6265c814435e34206e0befb25f878676bf1c26a47e8f7dca7dcb78e57d359bf`,
+version stays 0.2.5. Only the e2e harness changed (`tools/e2e.sh`,
+preview-retarget leg under `CONFIGURED=2`, not packaged).
+
+**Seed derivation (re-derived from the current code, not trusted from the
+summary).** `player_tick_post` (`src/lib.rs:129-149`) feeds
+`host.crosshair_target()` into `Session::preview` on every client tick;
+`DrawBox::seed` (`src/runtime.rs:626`) is FNV-1a over the centre
+components' and lengths' little-endian bytes finished with Murmur3
+`fmix64`; `LineColour::Random` indexes `Dye::ALL` by `seed % 16`
+(`src/runtime.rs:436`; `ALL[6] = Pink`, `ALL[13] = Green`). Independent
+recomputation of the algorithm:
+
+| Box | Centre | Lengths | Seed | `% 16` | Dye |
+|---|---|---|---|---:|---|
+| preview A (100,64,100)→C (103,64,100) | [102.0, 64.5, 100.5] | [4, 1, 1] | `0xd0fe5a6217750e56` | 6 | `PINK` |
+| preview A (100,64,100)→D (100,64,105) | [100.5, 64.5, 103.0] | [1, 1, 6] | `0xc6d2c04b71d248ed` | 13 | `GREEN` |
+
+Both match the brief (and the C pin in
+`random_box_colours_vary_between_boxes`, `src/runtime.rs:1341`); the D
+endpoints are finished box 2's, whose `GREEN` the two-box slice already
+proved, so the recomputation is checked against two known pins before it
+is trusted.
+
+**Harness.** Immediately after the point-A click (only A committed; C
+placed, D placed by the leg): aim at C and screenshot (frame 1), move to a
+stand due south of D (100.5,64,109.5, within crosshair reach of D), aim at
+D **without clicking** and screenshot (frame 2), then read the action bar
+before any colour counting. Asserts frame 1 pink ≥ 40 (green < 40), frame 2
+green ≥ 40 with pink < 40 and every other saturated family < 40, and the
+action bar still reading only `Point A: 100 64 100` (no `Distance:` —
+nothing was committed). Afterwards D is removed, restoring the only-A
+state the preview/finished legs expect. Two harness traps were measured
+and fixed in the first attempt (its log/frames are kept in
+`var/migration/retarget-attempt1/`, outside the evidence tree): the pin
+shows an action bar for 60 client ticks (`hud_overlays.rs`,
+`overlay_time = 60`), so after two screenshot+count cycles the bar had
+expired and read empty — the leg now sits right after the A click, keeps
+its waits short and counts colours only after the bar read; and the first
+attempt's south-east stand put 947 brown handle pixels in the counted
+band, so frame 2 uses the proven brown-free due-south view (the first
+attempt's counts, pink 1602 / green 2189, were already the expected split).
+
+| Leg | Command | Result | Parsed retarget frames |
+|---|---|---|---|
+| default | `CONFIGURED=2 launcher-game.sh run measurements` | `PASS` + `EXIT:0` | frame 1 (aim C): pink **1295**, green 0; frame 2 (aim D): green **1322**, pink 0, brown 1 |
+| inverted | `SELFTEST=1 CONFIGURED=2 …` | `FAIL` + `EXIT:1` | frame 1 pink **0** green 0; frame 2 green **0** pink 0 |
+
+Vision (opened with `read`, counts agree on both legs): frame 1
+(`box-retarget-c-default.png`, 847,459 B, sha256 `049a6d61…55bb`) shows the
+thin pink preview A→C with its pink `4`/`1` labels and the crosshair on C,
+and the fading `Point A: 100 64 100` bar above the hotbar; frame 2
+(`box-retarget-d-default.png`, 689,046 B, sha256 `c5dd0fb9…2f656`) shows
+the green preview end-on — its near face around D with the crosshair on D
+and its long edges converging to the far A block — and no pink at all.
+Both selftest frames (`box-retarget-c-selftest.png` 843,424 B;
+`box-retarget-d-selftest.png` 678,219 B) are the same scenes and cameras
+with the crosshair on C/D and neither box. The action-bar read on both
+legs returned exactly `Point A: 100 64 100`. The same default run
+re-proves the prior legs in one run: preview pink 1627, finished+preview
+light_blue 1957 + pink 4747, two-box light_blue 2637 + green 1609, near
+light_blue 3008, far-width mid 334 at 44.0 blocks vs far 1365 at 52.2
+blocks (> 1.5×), and the carried recipe crafted (3 gray wool / 1 iron
+ingot / 2 yellow wool consumed, grid empty). Logs and frames:
+`../_shared/evidence/measurements/retarget/` (`e2e-retarget-default.log`,
+`e2e-retarget-selftest.log`, `sdk-*.log`, both retarget PNG pairs).
+
+**Ladder (pin `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`, via
+`build-slot.sh`):** `cargo +1.99.1 test --locked --offline` **46 passed**;
+clippy `-D warnings` exit 0; `cargo fmt --check` (both sources) exit 0;
+`cargo horizon-mod check` exit 0 (198 items, made for 11cd443, native +
+wasm32 legs); `check measurements.hmod` exit 0 (0.2.5, sha above);
+`fits … --build 11cd443…` exit 0 (`11cd443  made for`).
+`BUILD_LOCAL` was unset for test/clippy/fmt (forwarded; the forwarded
+test needed the bare command, as the two-box slice recorded — a
+`cd ports/measurements` wrapper double-cds on the remote runner); it was
+set scoped to the `check`/`fits` steps only, because the forwarded remote
+`check` lacks the wasm32 target (the config slice's recorded reason), with
+`HORIZON_SDK_BASE=ports/_shared/sdk/11cd443/channel`.
+
+Gates: `check-slice.py measurements --strict` exit 0;
+`check-e2e-logs.py measurements --strict` exit 0 (logs=29, ok=29;
+the pre-existing empty `repin-11cd443/e2e-recipe-selftest.log` was
+regenerated genuinely for this gate — `RECIPE_SELFTEST=1` →
+`FAIL`/`EXIT:1`, correct layout crafted `tape_measure x1`).
+
+### Coverage (updates the finished-preview slice's RANDOM row)
+
+| Family | Status |
+|---|---|
+| Upstream draw config: RANDOM line/text colour per box | `tested` — preview pink alone, finished light_blue alone, both finished boxes in one frame, a finished box + preview in one frame, and now **the live preview retargeting C→D without a click**: frame 1 pink 1295, frame 2 green 1322 / pink 0, action bar still only `Point A: 100 64 100`; `SELFTEST=1` counts both frames 0 (`FAIL`/`EXIT:1`) |
+
+No changelog entry: the package is unchanged (evidence-only slice; see the
+2026-11-21 ruling in `AGENTS.md`). Version stays 0.2.5.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+## Slice — live preview hides on empty sky and reappears on re-aim (evidence-only, 2026-12-10, SDK 11cd443)
+
+Proves the live preview disappears when the crosshair leaves every block
+and reappears on re-aim, without committing. **No `src/` or package byte
+changed**: `measurements.hmod` **34,300 B**, sha256
+`f6265c814435e34206e0befb25f878676bf1c26a47e8f7dca7dcb78e57d359bf`,
+version stays 0.2.5. Only the e2e harness changed (`tools/e2e.sh`,
+hide frame inside the preview-retarget leg under `CONFIGURED=2`, not
+packaged).
+
+**Hide paths confirmed in code.** `player_tick_post` (`src/lib.rs:143-148`)
+feeds `host.crosshair_target()` (`None` for anything but a block) into
+`Session::preview` every client tick; `Session::preview`
+(`src/runtime.rs:170-176`) stores `target.filter(|_| unfinished)`, so a
+`None` target clears the stored preview. The start-block path is
+`box_edges` returning `None` for equal points (`src/runtime.rs:739-742`),
+unit-tested by `a_preview_on_the_start_block_draws_nothing` (this slice
+proves the air path in game; the start-block path is the next slice).
+
+**Seed derivation (re-derived from the current code).** `DrawBox::seed`
+(`src/runtime.rs:626-648`): FNV-1a over the centre components' and
+lengths' little-endian bytes finished with Murmur3 `fmix64`;
+`LineColour::Random` indexes `Dye::ALL` by `seed % 16`
+(`src/runtime.rs:436`; `ALL[6] = Pink`, `ALL[13] = Green`). Independent
+recomputation (Python `struct` packing, from the constants in the code):
+
+| Box | Centre | Lengths | Seed | `% 16` | Dye |
+|---|---|---|---|---:|---|
+| preview A (100,64,100)→C (103,64,100) | [102.0, 64.5, 100.5] | [4, 1, 1] | `0xd0fe5a6217750e56` | 6 | `PINK` |
+| preview A (100,64,100)→D (100,64,105) | [100.5, 64.5, 103.0] | [1, 1, 6] | `0xc6d2c04b71d248ed` | 13 | `GREEN` |
+
+Both match the brief (and the pins in
+`random_box_colours_vary_between_boxes`), so no stop was needed.
+
+**Harness.** The retarget leg gained a middle frame: only A committed,
+C+D placed; aim at C without clicking → frame 1; aim up at empty sky
+(`looking-at: none` asserted, no click) → hide frame; then stand due south
+of D, aim at D without clicking → frame 3. Look waits trimmed to 4 ticks.
+The action bar is read after the sky frame, before the D re-aim: a third
+screenshot cycle pushes the read past the 60-tick window (measured on the
+first attempt, kept in `var/migration/measurements-hide-attempt1/`: C pink
+1263, sky pink/green 0/0, D green 1322, but the bar read empty after
+frame 3). Asserts frame 1 pink ≥ 40 (green < 40), hide frame pink < 40 and
+green < 40, frame 3 green ≥ 40 (pink < 40), and the action bar exactly
+`Point A: 100 64 100` (no `Distance:`). D is removed afterwards, restoring
+the only-A state the legs below expect, so this leg still re-proves the
+retarget slice's C→D assertion in the same run.
+
+| Leg | Command | Result | Parsed hide frames |
+|---|---|---|---|
+| default | `CONFIGURED=2 launcher-game.sh run measurements` | `PASS` + `EXIT:0` | frame 1 (aim C): pink **1350**, green 0; hide (sky): pink **0**, green **0**; frame 3 (aim D): green **1322**, pink 0, action bar `Point A: 100 64 100` |
+| inverted | `SELFTEST=1 CONFIGURED=2 …` | `FAIL` + `EXIT:1` | frame 1 pink **0** green 0; hide pink **0** green **0**; frame 3 green **0** pink 0 |
+
+Vision (all six PNGs opened with `read`, counts agree on every leg):
+default frame 1 (`box-hide-c-default.png`, 846,590 B) shows the thin pink
+preview A→C with pink `4`/`1` labels, the crosshair on C and the fading
+`Point A: 100 64 100` bar; the hide frame (`box-hide-sky-default.png`,
+1,155,996 B) shows only the dark End sky with the crosshair on empty sky
+and no box at all; default frame 3 (`box-hide-d-default.png`, 685,160 B)
+shows the green preview end-on — near face around D with the crosshair on
+D, long edges converging to the far A block — and no pink. Both selftest
+frames are the same scenes/cameras with neither box. The same default run
+re-proves the prior legs in one run: preview pink 1633, finished+preview
+light_blue 1957 + pink 5594, two-box light_blue 2633 + green 1338, near
+light_blue 2971, far-width mid 422 at 44.2 blocks vs far 1375 at 52.1
+blocks (> 1.5×), and the carried recipe crafted (3 gray wool / 1 iron
+ingot / 2 yellow wool consumed, grid empty). Logs and frames:
+`../_shared/evidence/measurements/hide/` (`e2e-hide-default.log`,
+`e2e-hide-selftest.log`, `sdk-*.log`, both hide PNG triples).
+
+**Ladder (pin `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`, via
+`build-slot.sh`):** `cargo +1.99.1 test --locked --offline` **46 passed**;
+clippy `-D warnings` exit 0; `cargo fmt --check` (both sources) exit 0;
+`cargo horizon-mod check` exit 0 (198 items, made for 11cd443, native +
+wasm32 legs); `check measurements.hmod` exit 0 (0.2.5, sha above);
+`fits … --build 11cd443…` exit 0 (`11cd443  made for`).
+`BUILD_LOCAL` was unset for test/clippy/fmt (forwarded); it was set scoped
+to the `check`/`fits` steps only, because the forwarded remote `check`
+lacks the wasm32 target (the config slice's recorded reason), with
+`HORIZON_SDK_BASE=ports/_shared/sdk/11cd443/channel`.
+
+Gates: `check-slice.py measurements --strict` exit 0;
+`check-e2e-logs.py measurements --strict` exit 0 (see the slice report for
+the counts).
+
+### Coverage (updates the retarget slice's RANDOM row)
+
+| Family | Status |
+|---|---|
+| Upstream draw config: RANDOM line/text colour per box | `tested` — preview pink alone, finished light_blue alone, both finished boxes in one frame, a finished box + preview in one frame, the live preview retargeting C→D without a click, and now **the live preview hiding on empty sky and reappearing on re-aim**: aim C pink 1350 → aim sky (`looking-at: none`) pink 0 / green 0 → re-aim D green 1322 returns, action bar still only `Point A: 100 64 100`; `SELFTEST=1` counts every frame 0 (`FAIL`/`EXIT:1`) |
+
+No changelog entry: the package is unchanged (evidence-only slice; see the
+2026-11-21 ruling in `AGENTS.md`). Version stays 0.2.5.
+
+## Slice — live preview hides on the start block itself (evidence-only, 2026-12-10, SDK 11cd443)
+
+Proves the second hide path in game: aiming back at the start block
+itself (zero-length prospective box) hides the preview, and re-aim
+restores it, without committing. **No `src/` or package byte changed**:
+`measurements.hmod` **34,300 B**, sha256
+`f6265c814435e34206e0befb25f878676bf1c26a47e8f7dca7dcb78e57d359bf`,
+version stays 0.2.5. Only the e2e harness changed (`tools/e2e.sh`,
+start-hide frame inside the preview-retarget leg under `CONFIGURED=2`,
+not packaged).
+
+**Hide path confirmed in code.** `player_tick_post` (`src/lib.rs:143-148`)
+feeds `host.crosshair_target()` into `Session::preview`
+(`src/runtime.rs:170-176`) every client tick; when the target equals the
+open start, `box_edges` returns `None` for equal points
+(`src/runtime.rs:739-742`), `draw_box` (`src/runtime.rs:653-654`)
+propagates the `None`, and `Session::draw_boxes`
+(`src/runtime.rs:199-200`) therefore adds no preview box — unit-tested by
+`a_preview_on_the_start_block_draws_nothing` (`src/runtime.rs:1077-1085`),
+proven drawn here.
+
+**Seed derivation (re-derived from the current code).** `DrawBox::seed`
+(`src/runtime.rs:626-648`): FNV-1a over the centre components' and
+lengths' little-endian bytes finished with Murmur3 `fmix64`;
+`LineColour::Random` indexes `Dye::ALL` by `seed % 16`
+(`src/runtime.rs:436`; `ALL[6] = Pink`, `ALL[13] = Green`). Independent
+recomputation (Python `struct` packing, from the constants in the code):
+
+| Box | Centre | Lengths | Seed | `% 16` | Dye |
+|---|---|---|---|---:|---|
+| preview A (100,64,100)→C (103,64,100) | [102.0, 64.5, 100.5] | [4, 1, 1] | `0xd0fe5a6217750e56` | 6 | `PINK` |
+| preview A (100,64,100)→D (100,64,105) | [100.5, 64.5, 103.0] | [1, 1, 6] | `0xc6d2c04b71d248ed` | 13 | `GREEN` |
+
+Both match the brief (and the pins in
+`random_box_colours_vary_between_boxes`), so no stop was needed.
+
+**Harness.** The retarget leg gained a start-block frame after the C
+frame: only A committed, C+D placed; aim at C without clicking → frame 1
+(pink ≥ 40); aim back at A itself from the same stand (`looking-at` pos
+`[100,64,100]` asserted in the harness, no click) → start-hide frame;
+read the action bar here, inside its 60-tick window; then the sky-hide
+frame, then stand due south of D and aim at D without clicking → frame
+4. Asserts frame 1 pink ≥ 40 (green < 40), start-hide pink < 40 and
+green < 40, sky-hide pink/green < 40, frame 4 green ≥ 40 (pink < 40),
+and the action bar exactly `Point A: 100 64 100` (no `Distance:`). D is
+removed afterwards, so this leg still re-proves the sky-hide and
+retarget slices' assertions in the same run. Two harness traps measured
+and fixed (attempts kept in `var/migration/starthide-attempt1/`): the
+flat `.pos` parse read the wrong level — `looking-at` nests the pick
+under `.block`, so the harness now reads `.block.pos` from one capture;
+and the bar read stays after the second frame, as the sky-hide slice
+recorded.
+
+| Leg | Command | Result | Parsed frames |
+|---|---|---|---|
+| default | `CONFIGURED=2 launcher-game.sh run measurements` | `PASS` + `EXIT:0` | aim C: pink **1438**, green 0; aim back at A (pos `[100,64,100]`): pink **0**, green **0**; sky: pink **0**, green **0**; re-aim D: green **1322**, pink 0, action bar `Point A: 100 64 100` |
+| inverted | `SELFTEST=1 CONFIGURED=2 …` | `FAIL` + `EXIT:1` | every frame pink **0** / green **0** |
+
+Vision (all eight PNGs opened with `read`, counts agree on every leg):
+default aim-C (`box-starthide-c-default.png`, 846,212 B) shows the thin
+pink preview A→C with pink `4`/`1` labels and the crosshair on C; the
+start-hide frame (`box-starthide-a-default.png`, 811,319 B) shows the
+crosshair on the start stone block itself with the same arena around it
+and **no box at all**; the sky frame (`box-starthide-sky-default.png`,
+1,146,127 B) shows only empty End sky; default re-aim D
+(`box-starthide-d-default.png`, 682,320 B) shows the green preview
+end-on around D with the crosshair on D and no pink. All four selftest
+frames are the same scenes/cameras with neither box. The same default
+run re-proves the prior legs in one run: preview pink 5610,
+finished+preview light_blue 1957 + pink 5578, two-box light_blue 2637 +
+green 1888, near light_blue 2977, far-width mid 630 at 44.4 blocks vs
+far 1386 at 52.4 blocks (> 1.5×), and the carried recipe crafted
+(3 gray wool / 1 iron ingot / 2 yellow wool consumed, grid empty). Logs
+and frames: `../_shared/evidence/measurements/starthide/`
+(`e2e-starthide-default.log`, `e2e-starthide-selftest.log`, `sdk-*.log`,
+both starthide PNG quadruples).
+
+**Ladder (pin `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`, via
+`build-slot.sh`):** `cargo +1.99.1 test --locked --offline` **46 passed**;
+clippy `-D warnings` exit 0; `cargo fmt --check` (both sources) exit 0;
+`cargo horizon-mod check` exit 0 (198 items, made for 11cd443, native +
+wasm32 legs); `check measurements.hmod` exit 0 (0.2.5, sha above);
+`fits … --build 11cd443…` exit 0 (`11cd443  made for`).
+`BUILD_LOCAL` was unset for test/clippy/fmt (forwarded); it was set
+scoped to the `check`/`fits` steps only, because the forwarded remote
+`check` lacks the wasm32 target (the config slice's recorded reason),
+with `HORIZON_SDK_BASE=ports/_shared/sdk/11cd443/channel`.
+
+Gates: `check-slice.py measurements --strict` exit 0;
+`check-e2e-logs.py measurements --strict` exit 0 (see the slice report
+for the counts).
+
+### Coverage (updates the sky-hide slice's RANDOM row)
+
+| Family | Status |
+|---|---|
+| Upstream draw config: RANDOM line/text colour per box | `tested` — preview pink alone, finished light_blue alone, both finished boxes in one frame, a finished box + preview in one frame, the live preview retargeting C→D without a click, hiding on empty sky, and now **hiding on the start block itself and reappearing on re-aim**: aim C pink 1438 → aim back at A (pos `[100,64,100]`) pink 0 / green 0 → sky pink 0 / green 0 → re-aim D green 1322 returns, action bar still only `Point A: 100 64 100`; `SELFTEST=1` counts every frame 0 (`FAIL`/`EXIT:1`) |
+
+No changelog entry: the package is unchanged (evidence-only slice; see the
+2026-11-21 ruling in `AGENTS.md`). Version stays 0.2.5.
+
+## Slice — vertical box (Δy≠0) preview + finished (evidence-only, 2026-12-10, SDK 11cd443)
+
+Proves a vertical measured box in game: every prior box was horizontal
+(Δy = 0). **No `src/` or package byte changed**: `measurements.hmod`
+**34,300 B**, sha256
+`f6265c814435e34206e0befb25f878676bf1c26a47e8f7dca7dcb78e57d359bf`,
+version stays 0.2.5. Only the e2e harness changed (`tools/e2e.sh`,
+vertical leg first under `CONFIGURED=2`, not packaged).
+
+**Seed derivation (re-derived from the current code at dispatch).**
+`DrawBox::seed` (`src/runtime.rs:626-648`): FNV-1a over the centre
+components' and lengths' little-endian bytes finished with Murmur3
+`fmix64`; `LineColour::Random` indexes `Dye::ALL` by `seed % 16`
+(`src/runtime.rs:436`; `ALL[2] = Magenta`). Independent recomputation
+(Python `struct` packing, from the constants in the code):
+
+| Box | Centre | Lengths | Seed | `% 16` | Dye |
+|---|---|---|---|---:|---|
+| A (100,64,100)→E (100,66,100) | [100.5, 65.5, 100.5] | [1, 3, 1] | `0x64328555b2a271a2` | 2 | `MAGENTA` |
+
+The same recomputation reproduces the three known pins (finished box 1
+`LIGHT_BLUE` `0x7568ec072295d0d3`, preview C `PINK` `0xd0fe5a6217750e56`,
+box 2 `GREEN` `0xc6d2c04b71d248ed`), and it matches the brief's
+`MAGENTA`, so no stop was needed. The Y label path is `axis_labels`
+(`src/runtime.rs:684-722`): the `Axis::Y` label's text is
+`lengths[1]` (= `3` here), placed at the midpoint of the nearest Y edge
+to the camera, lifted by `text_size * 5` in the glue
+(`src/lib.rs:242-245`).
+
+**Harness.** First leg under `CONFIGURED=2` (RANDOM, widths 2/10),
+immediately after the point-A click: stone E placed at (100,66,100)
+(read back as stone); stand due south at (100.5,64,104.5) within
+crosshair reach of E, aim at E's centre **without clicking**
+(`looking-at` pos `[100,66,100]` read as `.block.pos` from a single
+capture — the start-hide slice's trap), screenshot the preview; read
+the action bar inside its 60-tick window (still only
+`Point A: 100 64 100`) before any colour counting; click E from the
+proven 1.5-south stand to finish, assert
+`Distance: 2.0 blocks (X: 0, Y: 2, Z: 0)`; stand due south at
+(100.5,64,105.5) aimed at the box centre point, screenshot the finished
+box. Afterwards the finished box is sneak-cleared
+(`Measurement cleared` asserted), E removed and point A restarted
+(fresh 60-tick bar window), restoring the only-A state the retarget
+leg expects — so this leg runs first and its `SELFTEST` exit is its
+own verdict.
+
+| Leg | Command | Result | Parsed frames |
+|---|---|---|---|
+| default | `CONFIGURED=2 launcher-game.sh run measurements` | `PASS` + `EXIT:0` | preview (aim E): magenta **1069**, pink 0, green 0; finished (clicked E): magenta **1619**, pink 0, green 0 |
+| inverted | `SELFTEST=1 CONFIGURED=2 …` | `FAIL` + `EXIT:1` | preview magenta **0**, pink 0, green 0; finished magenta **0**, pink 0, green 0 |
+
+Vision (all four PNGs opened with `read`, counts agree on every leg):
+default preview (`box-vertical-preview-default.png`, 953,391 B) shows
+the tall magenta preview column around the A/E stack with the
+crosshair on E (upper stone) and a magenta `1` label at the top edge;
+its lower half and the `3` sit behind the chat overlay band. Default
+finished (`box-vertical-finished-default.png`, 698,073 B) shows the
+finished magenta vertical box from due south — E's stone at the top
+inside the box, A's stone at the bottom centre, a `1` label at the top
+edge and the Y label **`3`** on the left vertical edge at mid-height,
+with the fading `Distance: 2.0 blocks (X: 0, Y: 2, Z: 0)` bar behind
+the chat band. Both selftest frames (959,258 B / 718,336 B) are the
+same scenes/cameras with the crosshair on E/the centre and **no box
+at all**. The finished frame's count line also carries brown=1102
+(the held tape's handle in the counted band at this closer stand);
+the asserted families are magenta/pink/green per the brief. The same
+default run re-proves the prior legs in one run: retarget+starthide+
+skyhide (pink 3020 → start/sky 0 → green 2070, bar `Point A`),
+finished+preview (light_blue 1957 + pink 5540), two-box (light_blue
+2637 + green 1609), preview pink 4987, near light_blue 2968,
+far-width mid 619 at 44.6 blocks vs far 1438 at 52.5 blocks (> 1.5×),
+and the carried recipe crafted (3 gray wool / 1 iron ingot / 2
+yellow wool consumed, grid empty). Logs and frames:
+`../_shared/evidence/measurements/vertical/`
+(`e2e-vertical-default.log`, `e2e-vertical-selftest.log`, `sdk-*.log`,
+both vertical PNG pairs).
+
+**Ladder (pin `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`, via
+`build-slot.sh`):** `cargo +1.99.1 test --locked --offline` **46 passed**;
+clippy `-D warnings` exit 0; `cargo fmt --check` (both sources) exit 0;
+`cargo horizon-mod check` exit 0 (198 items, made for 11cd443, native +
+wasm32 legs); `check measurements.hmod` exit 0 (0.2.5, sha above);
+`fits … --build 11cd443…` exit 0 (`11cd443  made for`).
+`BUILD_LOCAL` was unset for test/clippy/fmt (forwarded); it was set
+scoped to the `check`/`fits` steps only, because the forwarded remote
+`check` lacks the wasm32 target (the config slice's recorded reason),
+with `HORIZON_SDK_BASE=ports/_shared/sdk/11cd443/channel`.
+
+Gates: `check-slice.py measurements --strict` exit 0;
+`check-e2e-logs.py measurements --strict` exit 0 (logs=35, ok=35;
+the pre-existing empty `repin-11cd443/e2e-recipe-selftest.log` was
+regenerated genuinely for this gate — `RECIPE_SELFTEST=1` →
+`FAIL`/`EXIT:1`, correct layout crafted `tape_measure x1`).
+
+### Coverage
+
+| Family | Status |
+|---|---|
+| Upstream draw config: RANDOM line/text colour per box | `tested` — preview pink, finished light_blue/green/magenta (now including the **vertical A→E box: preview magenta 1069 before any second click, finished magenta 1619 after clicking E**, `Distance: 2.0 blocks (X: 0, Y: 2, Z: 0)`, Y label `3` seen on the Y edge; `SELFTEST=1` counts both frames 0) on top of the sky/start hide, retarget, two-box and finished+preview legs re-proven in the same default run |
+
+No changelog entry: the package is unchanged (evidence-only slice; see the
+2026-11-21 ruling in `AGENTS.md`). Version stays 0.2.5.
+
+## Slice — diagonal box (all axes > 1) preview + finished (evidence-only, 2026-12-11, SDK 11cd443)
+
+Proves a diagonal measured box with all three axis lengths > 1 in game:
+every prior box had a unit axis (vertical `[1,3,1]`, horizontals
+`[6,1,1]` / `[4,1,1]` / `[1,1,6]`), so no frame had shown all three
+labels above 1. **No `src/` or package byte changed**:
+`measurements.hmod` **34,300 B**, sha256
+`f6265c814435e34206e0befb25f878676bf1c26a47e8f7dca7dcb78e57d359bf`,
+version stays 0.2.5. Only the e2e harness changed (`tools/e2e.sh`,
+diagonal leg first under `CONFIGURED=2`, not packaged).
+
+**Seed derivation (re-derived from the current code at dispatch).**
+`DrawBox::seed` (`src/runtime.rs:626-648`): FNV-1a over the centre
+components' and lengths' little-endian bytes finished with Murmur3
+`fmix64`; `LineColour::Random` indexes `Dye::ALL` by `seed % 16`
+(`src/runtime.rs:436`; `ALL[13] = Green`). Independent recomputation
+(Python `struct` packing, from the constants in the code):
+
+| Box | Centre | Lengths | Seed | `% 16` | Dye |
+|---|---|---|---|---:|---|
+| A (100,64,100)→F (105,66,105) | [103.0, 65.5, 103.0] | [6, 3, 6] | `0x17d1c24e0897e06d` | 13 | `GREEN` |
+
+The same recomputation reproduces the four known pins (finished box 1
+`LIGHT_BLUE` `0x7568ec072295d0d3`, preview C `PINK` `0xd0fe5a6217750e56`,
+box 2 `GREEN` `0xc6d2c04b71d248ed`, vertical `MAGENTA`
+`0x64328555b2a271a2`) before it is trusted, so no stop was needed.
+Canvas deltas (5,2,5) give Euclidean √54 ≈ 7.348, and the palette
+one-decimal format (`format_distance`, `{:.1}`,
+`src/runtime.rs:239-241`) reads `7.3`. Labels are the inclusive lengths
+from `axis_labels` (`src/runtime.rs:684-722`): X `6`, Y `3`, Z `6`.
+
+**Harness.** First leg under `CONFIGURED=2` (RANDOM, widths 2/10),
+immediately after the point-A click: stone F placed at (105,66,105)
+(read back as stone); stand due south at (105.5,64,109.5) within
+crosshair reach of F (eye-to-F-centre ~4.1), aim at F's centre
+**without clicking** (`looking-at` pos `[105,66,105]` read as
+`.block.pos` from a single capture — the start-hide slice's trap),
+screenshot the preview; read the action bar inside its 60-tick window
+(still only `Point A: 100 64 100`) before any colour counting; click F
+from the proven 1.5-south stand shape (the vertical leg's E click)
+against its south face to finish, assert
+`Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`; stand at the proven level
+south stand (102.5,66,110.5, the two-box stand) aimed at the box
+centre point, screenshot the finished box. Afterwards the finished
+box is sneak-cleared (`Measurement cleared` asserted), F removed and
+point A restarted (fresh 60-tick bar window), restoring the only-A
+state the vertical leg expects — so this leg runs first and its
+`SELFTEST` exit is its own verdict.
+
+| Leg | Command | Result | Parsed frames |
+|---|---|---|---|
+| default | `CONFIGURED=2 launcher-game.sh run measurements` | `PASS` + `EXIT:0` | preview (aim F): green **1566**, every other saturated family 0 (brown 0); finished (clicked F): green **3984**, every other saturated family 0 (brown 0) |
+| inverted | `SELFTEST=1 CONFIGURED=2 …` | `FAIL` + `EXIT:1` | preview green **0**, every other saturated family 0; finished green **0**, every other saturated family 0 |
+
+Vision (all four PNGs opened with `read`, counts agree on every leg):
+default preview (`box-diagonal-preview-default.png`, 956,897 B) shows
+the crosshair on the floating F stone with the thin green preview
+edges running back-left from it, a green `6` on the top edge, a small
+`6` at F and a `3` on the right vertical edge, the `Point A` bar
+fading behind the chat band; default finished
+(`box-diagonal-finished-default.png`, 864,306 B) shows the whole
+green diagonal AABB from the south stand — F's stone at the top-right
+corner inside the box, the floor stones behind it — with all three
+labels above 1 in one frame: `6` on the top X edge, `6` on the
+receding top-left Z edge and `3` on the left vertical Y edge, and the
+fading `Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)` bar behind the chat
+band. Both selftest frames (958,328 B / 859,113 B) are the same
+scenes/cameras with the crosshair on F/the centre and **no box at
+all**. The held tape's handle sits in the excluded bottom band in
+every frame (brown=0 in both asserted frames). The same default run
+re-proves the prior legs in one run: vertical (preview magenta 1360,
+finished magenta 2123), retarget+starthide+skyhide (pink 2691 →
+start/sky 0 → green 1850, bar `Point A`), finished+preview
+(light_blue 1957 + pink 5540), two-box (light_blue 2637 + green 1609),
+preview pink 3619, far-width mid 407 at 44.1 blocks vs far 1308 at
+52.2 blocks (> 1.5×), and the carried recipe crafted (3 gray wool /
+1 iron ingot / 2 yellow wool consumed, grid empty). Logs and frames:
+`../_shared/evidence/measurements/diagonal/`
+(`e2e-diag-default.log`, `e2e-diag-selftest.log`, `sdk-*.log`, both
+diagonal PNG pairs plus the same run's other legs' frames).
+
+**Ladder (pin `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`, via
+`build-slot.sh`):** `cargo +1.99.1 test --locked --offline` **46 passed**;
+clippy `-D warnings` exit 0; `cargo fmt --check` (both sources) exit 0;
+`cargo horizon-mod check` exit 0 (198 items, made for 11cd443, native +
+wasm32 legs); `check measurements.hmod` exit 0 (0.2.5, sha above);
+`fits … --build 11cd443…` exit 0 (`11cd443  made for`).
+`BUILD_LOCAL` was unset for test/clippy/fmt (forwarded); it was set
+scoped to the `check`/`fits` steps only, because the forwarded remote
+`check` lacks the wasm32 target (the config slice's recorded reason),
+with `HORIZON_SDK_BASE=ports/_shared/sdk/11cd443/channel`.
+
+Gates: `check-slice.py measurements --strict` exit 0;
+`check-e2e-logs.py measurements --strict` exit 0 (logs=37, ok=37;
+the pre-existing empty `repin-11cd443/e2e-recipe-selftest.log` was
+regenerated genuinely for this gate — `RECIPE_SELFTEST=1` →
+`FAIL`/`EXIT:1`, correct layout crafted `tape_measure x1`).
+
+### Coverage
+
+| Family | Status |
+|---|---|
+| Upstream draw config: RANDOM line/text colour per box | `tested` — preview pink, finished light_blue/green/magenta, and now **the diagonal A→F box with all lengths > 1: preview green 1566 before any second click, finished green 3984 after clicking F**, `Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`, labels `6`/`3`/`6` seen in one finished frame; `SELFTEST=1` counts both frames 0 on top of the vertical, sky/start hide, retarget, two-box and finished+preview legs re-proven in the same default run |
+
+No changelog entry: the package is unchanged (evidence-only slice; see the
+2026-11-21 ruling in `AGENTS.md`). Version stays 0.2.5.
+
+## Slice — reversed diagonal (maximum clicked first) preview + finished (evidence-only, 2026-12-11, SDK 11cd443)
+
+Proves the min–max extent branch with the **maximum corner clicked
+first**: every prior box had its second point ≥ first on every axis.
+**No `src/` or package byte changed**: `measurements.hmod` **34,300 B**,
+sha256 `f6265c814435e34206e0befb25f878676bf1c26a47e8f7dca7dcb78e57d359bf`,
+version stays 0.2.5. Only the e2e harness changed (`tools/e2e.sh`,
+reversed leg first under `CONFIGURED=2`, not packaged; plus the two
+measured harness fixes below).
+
+**Code confirmation (re-derived at dispatch, not trusted).**
+`box_extent` (`src/runtime.rs:727-734`) is `min(a,b)` / `max(a,b)+1`
+per axis — symmetric in click order — and `draw_box`
+(`src/runtime.rs:653-669`) derives centre/lengths from that extent
+only. `DrawBox::seed` (`src/runtime.rs:626-648`) hashes centre and
+lengths bytes only, so the reversed box (same centre
+[103.0, 65.5, 103.0], lengths [6,3,6]) must seed identically.
+Independent recomputation (Python `struct` packing from the code's
+constants): seed `0x17d1c24e0897e06d`, %16 = 13 → `GREEN`
+(`Dye::ALL[13]`), the same recomputation reproducing the four known
+pins (box 1 `LIGHT_BLUE`, preview C `PINK`, box 2 `GREEN`, vertical
+`MAGENTA`) and matching the brief, so no stop was needed.
+
+**Harness.** First leg under `CONFIGURED=2`, immediately after the
+point-A click: the interim A is sneak-cleared, stone F placed at
+(105,66,105), F committed first (bar `Point A: 105 66 105` asserted);
+stand due south of A at (100.5,64,104.5), aim at A's centre **without
+clicking** (`looking-at` pos `[100,64,100]` from the single capture's
+`.block.pos`), screenshot the preview; read the bar inside its
+60-tick window (still only `Point A: 105 66 105`) before counting;
+click A from the proven 1.5-south stand to finish, assert
+`Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`; screenshot the finished
+box from the proven level south stand (102.5,66,110.5) aimed at the
+centre. Afterwards the finished box is sneak-cleared, F removed and
+point A restarted, restoring the only-A state the diagonal leg
+expects — so this leg runs first and its `SELFTEST` exit is its own
+verdict.
+
+**Two measured harness traps fixed in the prior legs** (attempt logs
+kept in `var/migration/measurements-reversed-attempt1/`): with the
+reversed leg preceding it, the diagonal preview's pitched-up aim put
+~1100 brown held-tape pixels in the counted band in three runs
+(1106/1098/1094; a settle wait did not move it) — the diagonal
+preview now stands level on a stone at (105,64,109) (eye ~66.6 vs
+F centre 66.5; removed after the bar read) and reads its bar before
+the screenshot, because the stand's extra ticks pushed the old
+post-screenshot read past the 60-tick bar window in one run. The
+far-width screenshot gained a bounded pose retry (re-aim + short
+wait, ≤6 captures, final frame asserted): at the falling far stand
+the held tape's bob pose put brown=1093 in the band while the
+identically-timed mid frame counted 1. No assertion was weakened:
+every frame still asserts its dye ≥ 40 with every other saturated
+family < 40 on the captured frame.
+
+| Leg | Command | Result | Parsed frames |
+|---|---|---|---|
+| default | `CONFIGURED=2 launcher-game.sh run measurements` | `PASS` + `EXIT:0` | preview (aim A, no click): green **2008**, every other saturated family 0 (brown 0); finished (clicked A): green **4347**, every other saturated family 0 (brown 0) |
+| inverted | `SELFTEST=1 CONFIGURED=2 …` | `FAIL` + `EXIT:1` | preview green **0**; finished green **0**; every other saturated family 0 in both |
+
+Vision (all four PNGs opened with `read`, counts agree on every
+leg): default preview (`box-reversed-preview-default.png`, 681,568 B)
+shows the crosshair on the A stone with thin green preview edges
+running back to the F corner and the fading `Point A: 105 66 105`
+bar behind the chat band; default finished
+(`box-reversed-finished-default.png`, 824,799 B) shows the whole
+green diagonal AABB from the south stand — F's stone at the top-right
+corner inside the box — with all three labels above 1 in one frame:
+`6` on the top X edge, `6` on the receding top-left Z edge and `3`
+on the left vertical Y edge. Both selftest frames (672,337 B /
+816,181 B) are the same scenes/cameras with **no box at all**. The
+same default run re-proves the prior legs green in one run:
+diagonal (preview green 3551, finished green 4210), vertical
+(preview magenta 1144, finished magenta 2123),
+retarget+starthide+skyhide (pink 2675 → start/sky 0 → green 2070,
+bar `Point A`), finished+preview (light_blue 1957 + pink 5594),
+two-box (light_blue 2633 + green 1338), preview pink 3565, near
+light_blue 2968, far-width mid 491 at 44.2 blocks vs far 1374 at
+52.3 blocks (> 1.5×), and the carried recipe crafted (3 gray wool /
+1 iron ingot / 2 yellow wool consumed, grid empty). Logs and
+frames: `../_shared/evidence/measurements/reversed/`
+(`e2e-reversed-default.log`, `e2e-reversed-selftest.log`, `sdk-*.log`,
+both reversed PNG pairs).
+
+**Ladder (pin `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`, via
+`build-slot.sh`):** `cargo +1.99.1 test --locked --offline` **46
+passed**; clippy `-D warnings` exit 0; `cargo fmt --check` (both
+sources) exit 0; `cargo horizon-mod check` exit 0 (198 items, made
+for 11cd443, native + wasm32 legs); `check measurements.hmod` exit
+0 (0.2.5, sha above); `fits … --build 11cd443…` exit 0
+(`11cd443  made for`). `BUILD_LOCAL` was unset for
+test/clippy/fmt and both e2e legs (forwarded); it was set scoped to
+the `check`/`fits` steps only, because the forwarded remote `check`
+lacks the wasm32 target (the config slice's recorded reason), with
+`HORIZON_SDK_BASE=ports/_shared/sdk/11cd443/channel`.
+
+Gates: `check-slice.py measurements --strict` exit 0;
+`check-e2e-logs.py measurements --strict` exit 0 (the pre-existing
+empty `repin-11cd443/e2e-recipe-selftest.log` was regenerated
+genuinely for this gate — `RECIPE_SELFTEST=1` → `FAIL`/`EXIT:1`,
+correct layout crafted `tape_measure x1`).
+
+### Coverage
+
+| Family | Status |
+|---|---|
+| Upstream draw config: RANDOM line/text colour per box | `tested` — preview pink, finished light_blue/green/magenta, diagonal A→F all-lengths>1, and now **the reversed diagonal F→A (maximum clicked first): preview green 2008 before any second click, finished green 4347 after clicking A**, `Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`, labels `6`/`3`/`6` seen in one finished frame, bar only `Point A: 105 66 105` while aiming; `SELFTEST=1` counts both frames 0 on top of the diagonal, vertical, sky/start hide, retarget, two-box and finished+preview legs re-proven in the same default run |
+
+No changelog entry: the package is unchanged (evidence-only slice; see the
+2026-11-21 ruling in `AGENTS.md`). Version stays 0.2.5.
+
+## Slice — mixed-sign diagonal (per-axis min/max mixed) preview + finished (evidence-only, 2026-12-11, SDK 11cd443)
+
+Proves a **mixed-sign** measured box in game: every prior box had a
+consistent click ordering — second point ≥ first on every axis (forward
+diagonal) or ≤ first on every axis (reversed diagonal). Here the second
+click goes the other way on X and Z than on Y. **No `src/` or package byte
+changed**: `measurements.hmod` **34,300 B**, sha256
+`f6265c814435e34206e0befb25f878676bf1c26a47e8f7dca7dcb78e57d359bf`,
+version stays 0.2.5. Only the e2e harness changed (`tools/e2e.sh`,
+mixed-sign leg first under `CONFIGURED=2`, not packaged).
+
+**Code confirmation (re-derived at dispatch, not trusted).**
+`box_extent` (`src/runtime.rs:727-734`) is `min(a,b)` / `max(a,b)+1`
+**per axis independently** — the lo corner takes each axis's min from
+whichever point is lower on that axis — and `draw_box`
+(`src/runtime.rs:653-669`) derives centre/lengths from that extent only.
+`DrawBox::seed` (`src/runtime.rs:626-648`) hashes centre and lengths
+bytes only; `LineColour::Random` indexes `Dye::ALL` by `seed % 16`
+(`src/runtime.rs:436`; `ALL[13] = Green`, `src/runtime.rs:323-340`).
+Independent recomputation (Python `struct` packing from the code's
+constants) for the mixed box G (105,64,100) → H (100,66,105): extent
+[100,64,100]..[106,67,106], centre [103.0, 65.5, 103.0], lengths [6,3,6],
+seed `0x17d1c24e0897e06d`, %16 = 13 → **GREEN** — identical to both
+diagonals, as the centre/lengths-only inputs require. The same
+recomputation reproduces the four known pins (box 1 `LIGHT_BLUE`
+`0x7568ec072295d0d3`, preview C `PINK` `0xd0fe5a6217750e56`, box 2
+`GREEN` `0xc6d2c04b71d248ed`, vertical `MAGENTA` `0x64328555b2a271a2`)
+before it was trusted, and it matches the brief, so no stop was needed.
+
+**Harness.** First leg under `CONFIGURED=2`, immediately after the
+point-A click: the interim A is sneak-cleared, stone H placed at
+(100,66,105) (read back as stone; G (105,64,100) read back as the
+standing arena stone), G committed first (bar `Point A: 105 64 100`
+asserted); aim at H's centre **without clicking** from a level stone
+stand due south (stone at (100,64,109), eye ~66.6 vs H centre 66.5 —
+the diagonal leg's measured brown-free level aim; `looking-at` pos
+`[100,66,105]` from the single capture's `.block.pos`), read the bar
+inside its 60-tick window (still only `Point A: 105 64 100`) before the
+screenshot, screenshot the preview, remove the stand stone; click H
+from the proven 1.5-south stand (100.5,64,106.5) against its south face
+to finish, assert `Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)` (deltas are
+absolute: |Δ| = (5,2,5) with mixed signs); screenshot the finished box
+from the proven level south stand (102.5,66,110.5) aimed at the centre.
+Afterwards the finished box is sneak-cleared (clicking its start G),
+H removed and point A restarted, restoring the only-A state the
+reversed leg expects — so this leg runs first and its `SELFTEST` exit
+is its own verdict. (The reversed/diagonal/vertical leg comments now
+read second/third/fourth accordingly.)
+
+| Leg | Command | Result | Parsed frames |
+|---|---|---|---|
+| default | `CONFIGURED=2 launcher-game.sh run measurements` | `PASS` + `EXIT:0` | preview (aim H, no click): green **3196**, every other saturated family 0 (brown 0); finished (clicked H): green **3984**, every other saturated family 0 (brown 0) |
+| inverted | `SELFTEST=1 CONFIGURED=2 …` | `FAIL` + `EXIT:1` | preview green **0**; finished green **0**; every other saturated family 0 in both |
+
+Vision (all four PNGs opened with `read`, counts agree on every leg):
+default preview (`box-mixedsign-preview-default.png`, 784,348 B) shows
+the crosshair on the floating H stone with thin green preview edges
+running back to the far G corner, the green `6` label on the top edge,
+a small `6` at the far corner and the `3` on the left edge behind the
+chat band. Default finished (`box-mixedsign-finished-default.png`,
+847,960 B) shows the whole green mixed diagonal AABB from the south
+stand — H's floating stone at the top-left corner inside the box, the
+floor stones behind it — with all three labels above 1 in one frame:
+`6` on the top X edge, `6` on the receding edge at H and `3` on the
+left vertical Y edge, and the fading `Distance: 7.3 blocks (X: 5, Y: 2,
+Z: 5)` bar behind the chat band. Both selftest frames (761,173 B /
+869,375 B) are the same scenes/cameras with the crosshair on H/the
+centre and **no box at all**. The held tape's handle sits in the
+excluded bottom band in both asserted frames (brown=0). The same
+default run re-proves the prior legs green in one run: reversed
+(preview green 2990, finished green 4426), diagonal (preview green
+3575, finished green 3890), vertical (preview magenta 2009, finished
+magenta 2339), retarget+starthide+skyhide (pink 2694 → start/sky 0 →
+green 1850, bar `Point A`), finished+preview (light_blue 1957 + pink
+5583), two-box (light_blue 2637 + green 1609), preview pink 4329, near
+light_blue 2968, far-width mid 490 at 44.1 blocks vs far 1376 at 52.2
+blocks (> 1.5×), and the carried recipe crafted (3 gray wool / 1 iron
+ingot / 2 yellow wool consumed, grid empty). Logs and frames:
+`../_shared/evidence/measurements/mixedsign/`
+(`e2e-mixedsign-default.log`, `e2e-mixedsign-selftest.log`, `sdk-*.log`,
+both mixed-sign PNG pairs).
+
+**Ladder (pin `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`, via
+`build-slot.sh`):** `cargo +1.99.1 test --locked --offline` **46
+passed**; clippy `-D warnings` exit 0; `cargo fmt --check` (both
+sources) exit 0; `cargo horizon-mod check` exit 0 (198 items, made
+for 11cd443, native + wasm32 legs); `check measurements.hmod` exit 0
+(0.2.5, sha above); `fits … --build 11cd443…` exit 0
+(`11cd443  made for`). `BUILD_LOCAL` was unset for
+test/clippy/fmt and both e2e legs (forwarded); it was set scoped to
+the `check`/`fits` steps only, because the forwarded remote `check`
+lacks the wasm32 target (the config slice's recorded reason), with
+`HORIZON_SDK_BASE=ports/_shared/sdk/11cd443/channel`.
+
+Gates: `check-slice.py measurements --strict` exit 0;
+`check-e2e-logs.py measurements --strict` exit 0 (see the slice report
+for the counts).
+
+### Coverage
+
+| Family | Status |
+|---|---|
+| Upstream draw config: RANDOM line/text colour per box | `tested` — preview pink, finished light_blue/green/magenta, diagonal A→F all-lengths>1, reversed diagonal F→A (maximum clicked first), and now **the mixed-sign diagonal G→H (per-axis min/max mixed: Δ = (−5,+2,+5)): preview green 3196 before any second click, finished green 3984 after clicking H**, `Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`, labels `6`/`3`/`6` seen in one finished frame, bar only `Point A: 105 64 100` while aiming; `SELFTEST=1` counts both frames 0 on top of the reversed, diagonal, vertical, sky/start hide, retarget, two-box and finished+preview legs re-proven in the same default run |
+
+No changelog entry: the package is unchanged (evidence-only slice; see the
+2026-11-21 ruling in `AGENTS.md`). Version stays 0.2.5.
+
+## Slice — negative-quadrant diagonal (negative centre components) preview + finished (evidence-only, 2026-12-11, SDK 11cd443)
+
+Proves a diagonal measured box in the **negative quadrant** in game:
+every prior box sat at positive centres (100..106), so `DrawBox::seed`
+over a negative centre component's `f64` bits (sign bit set) was
+unproven. **No `src/` or package byte changed**: `measurements.hmod`
+**34,300 B**, sha256
+`f6265c814435e34206e0befb25f878676bf1c26a47e8f7dca7dcb78e57d359bf`,
+version stays 0.2.5. Only the e2e harness changed (`tools/e2e.sh`,
+negative leg first under `CONFIGURED=2`, not packaged).
+
+**Code confirmation + seed derivation (re-derived at dispatch, not
+trusted).** `DrawBox::seed` (`src/runtime.rs:626-648`) is FNV-1a over
+each centre component's `to_bits().to_le_bytes()` (sign bit included
+for a negative component) and the lengths' bytes, finished with
+Murmur3 `fmix64`; `LineColour::Random` indexes `Dye::ALL` by
+`seed % 16` (`src/runtime.rs:436`; `ALL[5] = Lime`). Independent
+recomputation (Python `struct` packing from the code's constants) for
+NA (−100,64,−100) → NB (−105,66,−105): extent
+[−105,64,−105]..[−99,67,−99], centre [−102.0, 65.5, −102.0], lengths
+[6,3,6], seed `0xe248bc1521b3aa35`, %16 = 5 → **LIME**. The same
+recomputation reproduces the four known pins (box 1 `LIGHT_BLUE`
+`0x7568ec072295d0d3`, preview C `PINK` `0xd0fe5a6217750e56`, box 2
+`GREEN` `0xc6d2c04b71d248ed`, vertical `MAGENTA`
+`0x64328555b2a271a2`) and the diagonal `GREEN` (`0x17d1c24e0897e06d`)
+before it was trusted, so no stop was needed — and the measured dye
+was LIME, as derived. Canvas deltas (5,2,5) give Euclidean √54 ≈
+7.348, reading `Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`; labels
+`6`/`3`/`6`.
+
+**Harness.** First leg under `CONFIGURED=2`, immediately after the
+offscreen point-A click: teleport to the negative quadrant, poll the
+chunk loaded, build the leg's **own arena** (`fill` stone floor
+−110..−94 at y=63, air above; NB stone at (−105,66,−105)) with
+read-backs proving NA (−100,64,−100), NB and the floor
+(−102,63,−102) all read `minecraft:stone`; sneak-clear the interim
+positive A, commit NA first from the proven 1.5-south stand
+(−99.5,64,−98.5; bar `Point A: -100 64 -100` asserted); aim at NB's
+centre **without clicking** from a level stone stand due south
+(stone at (−105,64,−101), eye ~66.6 vs NB centre 66.5; `looking-at`
+pos `[-105,66,-105]` from the single capture's `.block.pos`), read
+the bar inside its 60-tick window (still only
+`Point A: -100 64 -100`) before the screenshot, screenshot the
+preview, remove the stand stone; click NB from the proven 1.5-south
+stand (−104.5,64,−103.5) to finish, assert
+`Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`; screenshot the finished
+box from the proven level south stand translated to this box
+(−102.5,66,−94.5) aimed at the centre. Afterwards the finished box
+is sneak-cleared clicking NA, NB/NA removed and point A restarted,
+restoring the only-A state the mixed-sign leg expects — so this leg
+runs first and its `SELFTEST` exit is its own verdict. (The
+mixed/reversed/diagonal/vertical leg comments now read
+second/third/fourth/fifth accordingly.)
+
+**One measured harness trap fixed** (attempt kept in
+`var/migration/negative-attempt1/`): the first preview stand was due
+west of NB looking east, which put **2044 brown** held-tape pixels
+in the counted band (lime was already correct at 2912 preview / 4347
+finished on that attempt, so the dye derivation held and only the
+stand was wrong). Looking north from the due-south stand counts
+brown=0, as the prior level aims measured.
+
+| Leg | Command | Result | Parsed frames |
+|---|---|---|---|
+| default | `CONFIGURED=2 launcher-game.sh run measurements` | `PASS` + `EXIT:0` | preview (aim NB, no click): lime **2547**, every other saturated family 0 (brown 0); finished (clicked NB): lime **3984**, every other saturated family 0 (brown 0) |
+| inverted | `SELFTEST=1 CONFIGURED=2 …` | `FAIL` + `EXIT:1` | preview lime **0**; finished lime **0**; every other saturated family 0 in both |
+
+Vision (all four PNGs opened with `read`, counts agree on every
+leg): default preview (`box-negative-preview-default.png`) shows
+the crosshair on the floating NB stone with thin lime preview edges
+running back from it and a lime `6` label, the
+`Point A: -100 64 -100` bar behind the chat band; default finished
+(`box-negative-finished-default.png`) shows the whole lime
+negative-quadrant AABB from the south stand — NB's stone at the
+top-left corner inside the box, NA's block at the near-right —
+with all three labels above 1 in one frame: `6` on the top edge,
+`6` on the receding edge and `3` on the left vertical edge, and the
+fading `Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)` bar behind the
+chat band. Both selftest frames are the same scenes/cameras with
+the crosshair on NB/the centre and **no box at all**. The same
+default run re-proves the prior legs green in one run: mixed-sign
+(preview green 3358, finished green 3627), reversed (preview green
+2990, finished green 4108), diagonal (preview green 3737, finished
+green 3890), vertical (preview magenta 2006, finished magenta
+2339), retarget+starthide+skyhide (pink 3540 → start/sky 0 → green
+2070, bar `Point A`), finished+preview (light_blue 1957 + pink
+5540), two-box (light_blue 2637 + green 1909), preview pink 4973,
+near light_blue 2968, far-width mid 588 at 44.4 blocks vs far 1308
+at 52.2 blocks (> 1.5×), and the carried recipe crafted (3 gray
+wool / 1 iron ingot / 2 yellow wool consumed, grid empty). Logs
+and frames: `../_shared/evidence/measurements/negative/`
+(`e2e-negative-default.log`, `e2e-negative-selftest.log`, `sdk-*.log`,
+both negative PNG pairs).
+
+**Ladder (pin `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`, via
+`build-slot.sh`):** `cargo +1.99.1 test --locked --offline` **46
+passed**; clippy `-D warnings` exit 0; `cargo fmt --check` (both
+sources) exit 0; `cargo horizon-mod check` exit 0 (198 items, made
+for 11cd443, native + wasm32 legs); `check measurements.hmod` exit
+0 (0.2.5, sha above); `fits … --build 11cd443…` exit 0
+(`11cd443  made for`). `BUILD_LOCAL` was unset for test/clippy/fmt
+and both e2e legs (forwarded); it was set scoped to the
+`check`/`fits` steps only, because the forwarded remote `check`
+lacks the wasm32 target (the config slice's recorded reason), with
+`HORIZON_SDK_BASE=ports/_shared/sdk/11cd443/channel`.
+
+Gates: `check-slice.py measurements --strict` exit 0;
+`check-e2e-logs.py measurements --strict` exit 0 (logs=43, ok=43;
+the pre-existing empty `repin-11cd443/e2e-recipe-selftest.log` was
+regenerated genuinely for this gate — `RECIPE_SELFTEST=1` →
+`FAIL`/`EXIT:1`, correct layout crafted `tape_measure x1`).
+
+### Coverage
+
+| Family | Status |
+|---|---|
+| Upstream draw config: RANDOM line/text colour per box | `tested` — preview pink, finished light_blue/green/magenta, diagonal A→F all-lengths>1, reversed diagonal F→A, mixed-sign diagonal G→H, and now **the negative-quadrant diagonal NA→NB (negative centre [−102.0, 65.5, −102.0]): preview lime 2547 before any second click, finished lime 3984 after clicking NB**, `Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`, labels `6`/`3`/`6` seen in one finished frame, bar only `Point A: -100 64 -100` while aiming; `SELFTEST=1` counts both frames 0 on top of the prior legs re-proven in the same default run |
+
+No changelog entry: the package is unchanged (evidence-only slice; see the
+2026-11-21 ruling in `AGENTS.md`). Version stays 0.2.5.
+
+## Slice — negative-Y centre diagonal (evidence-only, 2026-12-11, SDK 11cd443)
+
+Proves a diagonal measured box with a **negative Y centre** in game:
+every proven box so far had a Y centre of 64.5/65.5, so `DrawBox::seed`
+over a negative Y `f64` sign bit was the last unproven seed component.
+**No `src/` or package byte changed**: `measurements.hmod` **34,300 B**,
+sha256 `f6265c814435e34206e0befb25f878676bf1c26a47e8f7dca7dcb78e57d359bf`,
+version stays 0.2.5. Only the e2e harness changed (`tools/e2e.sh`,
+negative-Y leg first under `CONFIGURED=2`, not packaged; plus the
+bounded pose-retry on the mixed-sign preview capture, below).
+
+**Seed derivation (re-derived from the current code at dispatch, before
+playing).** `DrawBox::seed` (`src/runtime.rs:626-648`): FNV-1a over each
+centre component's `to_bits().to_le_bytes()` (sign bit included for a
+negative component) and the lengths' bytes, finished with Murmur3
+`fmix64`; `LineColour::Random` indexes `Dye::ALL` by `seed % 16`
+(`src/runtime.rs:436`; `ALL[9] = Cyan`). Independent recomputation
+(Python `struct` packing, from the constants in the code) for NYA
+(100,−60,100) → NYB (105,−58,105): extent [100,-60,100]..[106,-57,106],
+centre [103.0, -58.5, 103.0], lengths [6,3,6], seed
+`0x0589d641105d9149`, %16 = 9 → **CYAN** — matching the brief's
+prediction, and the measured dye was CYAN, so no stop was needed. The
+same recomputation reproduces the six known pins (finished box 1
+`LIGHT_BLUE` `0x7568ec072295d0d3`, preview C `PINK`
+`0xd0fe5a6217750e56`, box 2 `GREEN` `0xc6d2c04b71d248ed`, vertical
+`MAGENTA` `0x64328555b2a271a2`, diagonal `GREEN`
+`0x17d1c24e0897e06d`, negative-quadrant `LIME` `0xe248bc1521b3aa35`)
+before it was trusted. Distance: deltas (5,2,5) absolute, √54 ≈
+7.348469, one-decimal `7.3`. Labels `6`/`3`/`6`.
+
+**Dimension (measured deviation from the previous slice's End guess).**
+The arena is in the **Overworld**, not the End: the End dimension's
+`min_y` is 0 at this pin (`horizon-world/src/dimension_type.rs:227`;
+Overworld −64 at :152), so a y=−61 floor in the End never holds —
+attempts 1–3 (`var/migration/negativey-attempt{1,2,3}/`) had the
+fill/setblock confirmed in chat (`Changed the block at 100, -60, 100`)
+while the player fell out of the world onto the "floor" and every
+read-back was air. The seed/product being proven are
+dimension-independent; the brief's coordinates, dye and assertions are
+unchanged.
+
+**Harness.** First leg under `CONFIGURED=2`, immediately after the
+offscreen point-A click: enter the Overworld above the arena XZ, poll
+the chunk column loaded, build the leg's **own arena** (`fill` stone
+floor 94..111 at y=−61, air −60..−54 above; NYA (100,−60,100), NYB
+(105,−58,105)) with read-backs proving NYA, NYB and the floor
+(102,−61,102) all `minecraft:stone` — the read-back poll runs **after**
+teleporting onto the built floor, because `ctl block` reports the
+client's synced sections (attempt 2 polled from the End arena 126
+blocks above and read air throughout). Sneak-clear the interim End A,
+commit NYA from the proven 1.5-south stand (100.5,−60,101.5; bar
+`Point A: 100 -60 100` asserted); aim at NYB's centre **without
+clicking** from a level stone stand due south (stone at
+(105,−60,109), eye ~−57.4 vs NYB centre −57.5 — looking north, the
+proven brown-free aim; `looking-at` pos `[105,-58,105]` from the single
+capture's `.block.pos`), read the bar inside its 60-tick window (still
+only `Point A: 100 -60 100`) before the screenshot, screenshot the
+preview, remove the stand stone; click NYB from the proven 1.5-south
+stand (105.5,−60,106.5) to finish (bar `Distance: 7.3 blocks (X: 5,
+Y: 2, Z: 5)` asserted), screenshot the finished box from the proven
+level south stand translated to this box (102.5,−58,110.5) aimed at
+the centre. Afterwards the box is sneak-cleared clicking NYA,
+NYB/NYA removed and point A restarted in the End, restoring the
+only-A state the negative-quadrant leg expects — so this leg runs
+first and its `SELFTEST` exit is its own verdict. (The
+negative/mixed/reversed/diagonal/vertical leg comments now read
+second/third/fourth/fifth/sixth accordingly.)
+
+**Two measured harness traps fixed** (attempts kept in
+`var/migration/negativey-attempt{4,5}/`): the finished frame's held
+tape put 391 brown pixels in the counted band on attempt 4 (cyan was
+already the derived 1333) and the downstream mixed-sign preview put
+1103 brown pixels on attempt 5 — the known bob-pose trap. Both captures
+gained the bounded pose retry the reversed slice proved for far-width
+(re-aim + short wait, ≤6 captures, final frame asserted with unchanged
+thresholds; the mixed-sign bar is read before its screenshot, so the
+retries do not affect its 60-tick window). No assertion was weakened.
+
+| Leg | Command | Result | Parsed frames |
+|---|---|---|---|
+| default | `CONFIGURED=2 launcher-game.sh run measurements` | `PASS` + `EXIT:0` | preview (aim NYB, no click): cyan **1672**, every other saturated family 0 (brown 0); finished (clicked NYB): cyan **3436** (brown 9 after 4 pose retries), every other saturated family 0; bars: clear `Measurement cleared`, commit `Point A: 100 -60 100`, aim `Point A: 100 -60 100`, click `Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`, restore `Point A: 100 64 100` |
+| inverted | `SELFTEST=1 CONFIGURED=2 …` | `FAIL` + `EXIT:1` | preview cyan **0**, finished cyan **0** (after 1 pose retry), every other saturated family 0 in both frames |
+
+Vision (all four PNGs opened with `read`; counts agree on every leg):
+default preview (`box-negativey-preview-default.png`, 431,367 B) shows
+the dark Overworld cavity at the arena (chat lines name the y=−60
+setblocks) with thin cyan preview edges running back from the floating
+NYB stone, the crosshair on NYB and a cyan `6` label; default finished
+(`box-negativey-finished-default.png`, 569,532 B) shows the whole cyan
+negative-Y AABB from the south stand — NYB's stone at the top-right
+corner inside the box, the floor between — with all three labels above
+1 in one frame: `6` on the top edge, `6` on the receding edge and `3`
+on the left vertical edge (orange lava/fire at the frame bottom parses
+to orange=0, no dye family). Both selftest frames (430,109 B /
+468,990 B) are the same scenes/cameras with the crosshair on NYB/the
+centre and **no box at all**. The same default run re-proves the prior
+legs green in one run: negative-quadrant (preview lime 2183, finished
+lime 3856), mixed-sign (green 3358/4120), reversed (green 2990/4426),
+diagonal (green 3737/3890), vertical (magenta 2009/2339),
+retarget+starthide+skyhide (pink 3471 → start/sky 0 → green 2290, bar
+`Point A`), finished+preview (light_blue 1957 + pink 5540), two-box
+(light_blue 2633 + green 1467), preview pink 5873, near light_blue
+2971, far-width mid 491 at 44.2 blocks vs far 1438 at 52.4 blocks
+(> 1.5×), and the carried recipe crafted (3 gray wool / 1 iron ingot /
+2 yellow wool consumed, grid empty). Logs and frames:
+`../_shared/evidence/measurements/negativey/`
+(`e2e-negativey-default.log`, `e2e-negativey-selftest.log`, `sdk-*.log`,
+both negative-Y PNG pairs).
+
+**Ladder (pin `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`, via
+`build-slot.sh`):** `cargo +1.99.1 test --locked --offline` **46
+passed**; clippy `-D warnings` exit 0; `cargo fmt --check` (both
+sources) exit 0; `cargo horizon-mod check` exit 0 (198 items, made for
+11cd443, native + wasm32 legs); `check measurements.hmod` exit 0
+(0.2.5, sha above); `fits … --build 11cd443…` exit 0 (`11cd443  made
+for`). `BUILD_LOCAL` was unset for test/clippy/fmt and both e2e legs
+(forwarded); it was set scoped to the `check`/`fits` steps only,
+because the forwarded remote `check` lacks the wasm32 target (the
+config slice's recorded reason), with
+`HORIZON_SDK_BASE=ports/_shared/sdk/11cd443/channel`.
+
+Gates: `check-slice.py measurements --strict` exit 0;
+`check-e2e-logs.py measurements --strict` exit 0 (see the slice report
+for the counts).
+
+### Coverage
+
+| Family | Status |
+|---|---|
+| Upstream draw config: RANDOM line/text colour per box | `tested` — preview pink, finished light_blue/green/magenta, diagonal A→F all-lengths>1, reversed diagonal F→A, mixed-sign diagonal G→H, negative-quadrant NA→NB (negative X/Z centre), and now **the negative-Y diagonal NYA→NYB (negative Y centre [103.0, −58.5, 103.0], in the Overworld — the End's `min_y` is 0): preview cyan 1672 before any second click, finished cyan 3436 after clicking NYB**, `Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`, labels `6`/`3`/`6` seen in one finished frame, bar only `Point A: 100 -60 100` while aiming; `SELFTEST=1` counts both frames 0 on top of the prior legs re-proven in the same default run |
+
+No changelog entry: the package is unchanged (evidence-only slice; see the
+2026-11-21 ruling in `AGENTS.md`). Version stays 0.2.5.
+
+## Slice — world-minimum box (floor block at y=-64) preview + finished (evidence-only, 2026-12-11, SDK 11cd443)
+
+Proves a diagonal measured box whose floor block sits on the Overworld
+minimum in game: the deepest centre proven before was -58.5, five blocks
+above `min_y` -64 (`dimension_type.rs:152`), so a section-index or clamp
+slip at the world bottom was unproven. **No `src/` or package byte
+changed**: `measurements.hmod` **34,300 B**, sha256
+`f6265c814435e34206e0befb25f878676bf1c26a47e8f7dca7dcb78e57d359bf`,
+version stays 0.2.5. Only the e2e harness changed (`tools/e2e.sh`,
+world-minimum leg first under `CONFIGURED=2`, not packaged; plus the
+bounded pose retry on its preview capture, below).
+
+**Seed derivation (re-derived from the current code at dispatch, before
+playing).** `DrawBox::seed` (`src/runtime.rs:626-648`): FNV-1a over each
+centre component's `to_bits().to_le_bytes()` and the lengths' bytes,
+finished with Murmur3 `fmix64`; `LineColour::Random` indexes `Dye::ALL`
+by `seed % 16` (`src/runtime.rs:436`; `ALL[5] = Lime`). Independent
+recomputation (Python `struct` packing, from the constants in the code)
+for WA (100,-63,100) → WB (105,-62,105): extent
+[100,-63,100]..[106,-61,106], centre [103.0, -62.0, 103.0], lengths
+[6,2,6], seed `0xb5c2416f37020175`, %16 = 5 → **LIME** — matching the
+brief's prediction, and the measured dye was LIME, so no stop was
+needed. The same recomputation reproduces the seven known pins
+(finished box 1 `LIGHT_BLUE` `0x7568ec072295d0d3`, preview C `PINK`
+`0xd0fe5a6217750e56`, box 2 `GREEN` `0xc6d2c04b71d248ed`, vertical
+`MAGENTA` `0x64328555b2a271a2`, diagonal `GREEN`
+`0x17d1c24e0897e06d`, negative-quadrant `LIME` `0xe248bc1521b3aa35`,
+negative-Y `CYAN` `0x0589d641105d9149`) before it was trusted. Distance:
+deltas (5,1,5) absolute, √51 ≈ 7.141, one-decimal `7.1`. Labels
+`6`/`2`/`6`.
+
+**Dimension.** Overworld, as the negative-Y slice measured: the End's
+`min_y` is 0 at this pin (`dimension_type.rs:227`), so the y=-64 floor
+belongs in the Overworld (-64 at :152). The seed/product being proven
+are dimension-independent.
+
+**Harness.** First leg under `CONFIGURED=2`, immediately after the
+offscreen point-A click: enter the Overworld above the arena XZ, poll
+the chunk column loaded, build the leg's **own arena** (`fill` stone
+floor 94..111 at y=-64, air -63..-57 above; WA (100,-63,100), WB
+(105,-62,105)) with read-backs proving WA, WB and the floor
+(102,-64,102) all `minecraft:stone` — the read-back poll runs **after**
+teleporting onto the built floor, because `ctl block` reports the
+client's synced sections (the negative-Y slice's lesson). Sneak-clear
+the interim End A, commit WA from the proven 1.5-south stand
+(100.5,-63,101.5; bar `Point A: 100 -63 100` asserted); aim at WB's
+centre **without clicking** from a due-south stand **on the floor
+itself** (feet -63 on the y=-64 floor, eye ~-61.4 vs WB centre -61.5 —
+looking north, the proven brown-free level aim; `looking-at` pos
+`[105,-62,105]` from the single capture's `.block.pos`), read the bar
+inside its 60-tick window (still only `Point A: 100 -63 100`) before
+the screenshot, screenshot the preview; click WB from the proven
+1.5-south stand (105.5,-63,106.5) to finish (bar `Distance: 7.1 blocks
+(X: 5, Y: 1, Z: 5)` asserted), screenshot the finished box from the
+proven level south stand translated to this box (102.5,-62,110.5)
+aimed at the centre. Afterwards the box is sneak-cleared clicking WA,
+WB/WA removed and point A restarted in the End, restoring the only-A
+state the negative-Y leg expects — so this leg runs first and its
+`SELFTEST` exit is its own verdict. (The negative-Y/negative/mixed/
+reversed/diagonal/vertical leg comments now read
+second/third/fourth/fifth/sixth/seventh accordingly.)
+
+**One measured harness trap fixed**: the finished frame's held tape
+put 1109 brown pixels in the counted band on the first capture (lime
+was already the derived colour); both world-minimum captures carry
+the bounded pose retry the negative-Y slice proved for its finished
+frame (re-aim + short wait, ≤6 captures, final frame asserted with
+unchanged thresholds; the preview's bar is read before its screenshot,
+so the retries do not affect its 60-tick window). No assertion was
+weakened.
+
+| Leg | Command | Result | Parsed frames |
+|---|---|---|---|
+| default | `CONFIGURED=2 launcher-game.sh run measurements` | `PASS` + `EXIT:0` | preview (aim WB, no click): lime **1762**, every other saturated family 0 (brown 0); finished (clicked WB): lime **4486** (after 1 pose retry, brown then 0), every other saturated family 0; bars: clear `Measurement cleared`, commit `Point A: 100 -63 100`, aim `Point A: 100 -63 100`, click `Distance: 7.1 blocks (X: 5, Y: 1, Z: 5)`, restore `Point A: 100 64 100` |
+| inverted | `SELFTEST=1 CONFIGURED=2 …` | `FAIL` + `EXIT:1` | preview lime **0**, finished lime **0**, every other saturated family 0 in both frames |
+
+Vision (all four PNGs opened with `read`; counts agree on every leg):
+default preview (`box-worldmin-preview-default.png`, 453,457 B) shows
+the dark Overworld cavity at the world bottom (chat lines name the
+-63/-62 setblocks) with thin lime preview edges running back from the
+WB stone, the crosshair on WB, and lime `6`/`6` labels with the `2` on
+the right vertical edge; default finished
+(`box-worldmin-finished-default.png`, 81,836 B) shows the whole lime
+world-minimum AABB against the lava-lit cavity — with all three labels
+above 1 in one frame: `6` on the top edge, `6` on the receding edge
+and `2` on the left vertical edge (the orange lava parses to orange=0,
+no dye family). Both selftest frames (429,565 B / 502,519 B) are the
+same scenes/cameras with the crosshair on WB/the centre and **no box
+at all**. The same default run re-proves the prior legs green in one
+run: negative-Y (preview cyan 1688, finished cyan 2239), negative-
+quadrant (preview lime 2282, finished lime 3627), mixed-sign (green
+3358/4120), reversed (green 2990/4120), diagonal (green 3713/4210),
+vertical (preview magenta 1742, finished magenta 2339),
+retarget+starthide+skyhide (pink 2964 → start/sky 0 → green 2070, bar
+`Point A`), finished+preview (light_blue 1957 + pink 5540), two-box
+(light_blue 2633 + green 1338), preview pink 4972, near light_blue
+2971, far-width mid 490 at 44.2 blocks vs far 1376 at 52.2 blocks
+(> 1.5×), and the carried recipe crafted (3 gray wool / 1 iron ingot /
+2 yellow wool consumed, grid empty). Logs and frames:
+`../_shared/evidence/measurements/worldmin/`
+(`e2e-worldmin-default.log`, `e2e-worldmin-selftest.log`, `sdk-*.log`,
+both world-minimum PNG pairs).
+
+**Ladder (pin `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`, via
+`build-slot.sh`):** `cargo +1.99.1 test --locked --offline` **46
+passed**; clippy `-D warnings` exit 0; `cargo fmt --check` (both
+sources) exit 0; `cargo horizon-mod check` exit 0 (198 items, made
+for 11cd443, native + wasm32 legs); `check measurements.hmod` exit
+0 (0.2.5, sha above); `fits … --build 11cd443…` exit 0 (`11cd443
+made for`). `BUILD_LOCAL` was unset for test/clippy/fmt and both e2e
+legs (forwarded); it was set scoped to the `check`/`fits` steps only,
+because the forwarded remote `check` lacks the wasm32 target (the
+config slice's recorded reason), with
+`HORIZON_SDK_BASE=ports/_shared/sdk/11cd443/channel`.
+
+Gates: `check-slice.py measurements --strict` exit 0;
+`check-e2e-logs.py measurements --strict` exit 0 (see the slice
+report for the counts).
+
+### Coverage
+
+| Family | Status |
+|---|---|
+| Upstream draw config: RANDOM line/text colour per box | `tested` — preview pink, finished light_blue/green/magenta, diagonal A→F all-lengths>1, reversed diagonal F→A, mixed-sign diagonal G→H, negative-quadrant NA→NB (negative X/Z centre), negative-Y diagonal NYA→NYB (negative Y centre), and now **the world-minimum diagonal WA→WB (floor block on the Overworld `min_y` -64, centre [103.0, -62.0, 103.0]): preview lime 1762 before any second click, finished lime 4486 after clicking WB**, `Distance: 7.1 blocks (X: 5, Y: 1, Z: 5)`, labels `6`/`2`/`6` seen in one finished frame, bar only `Point A: 100 -63 100` while aiming; `SELFTEST=1` counts both frames 0 on top of the prior legs re-proven in the same default run |
+
+No changelog entry: the package is unchanged (evidence-only slice; see the
+2026-11-21 ruling in `AGENTS.md`). Version stays 0.2.5.
+
+## Slice — build-ceiling box (top block at y=319) preview + finished (evidence-only, 2026-12-11, SDK 11cd443)
+
+Proves a diagonal measured box whose top block sits on the Overworld
+build ceiling in game: the highest centre proven before was y=65.5, so
+a section-index slip in the last section was unproven. **No `src/` or
+package byte changed**: `measurements.hmod` **34,300 B**, sha256
+`f6265c814435e34206e0befb25f878676bf1c26a47e8f7dca7dcb78e57d359bf`,
+version stays 0.2.5. Only the e2e harness changed (`tools/e2e.sh`,
+build-ceiling leg first under `CONFIGURED=2`, not packaged; plus the
+bounded pose retry on both ceiling captures).
+
+**Ceiling source (re-derived from the pin at dispatch).** The Overworld
+dimension facts are `min_y: -64, height: 384` (`dimension_type.rs:152-153`
+in the pin checkout `ports/_shared/pins/horizon-11cd443`, the
+`overworld` closure), so the highest block y is -64 + 384 - 1 = **319**.
+The arena is therefore in the Overworld, not the End (End `min_y` 0,
+height 256 at `dimension_type.rs:227` — the negative-Y slice's lesson).
+
+**Seed derivation (re-derived from the current code at dispatch, before
+playing).** `DrawBox::seed` (`src/runtime.rs:626-648`): FNV-1a over each
+centre component's `to_bits().to_le_bytes()` and the lengths' bytes,
+finished with Murmur3 `fmix64`; `LineColour::Random` indexes `Dye::ALL`
+by `seed % 16` (`src/runtime.rs:436`; `ALL[13] = Green`). Independent
+recomputation (Python `struct` packing, from the constants in the code)
+for CA (100,317,100) → CB (105,319,105): extent
+[100,317,100]..[106,320,106], centre [103.0, 318.5, 103.0], lengths
+[6,3,6], seed `0xd74fd463f753d2dd`, %16 = 13 → **GREEN** — matching the
+harness prediction, and the measured dye was GREEN, so no stop was
+needed. The same recomputation reproduces the eight known pins
+(finished box 1 `LIGHT_BLUE` `0x7568ec072295d0d3`, preview C `PINK`
+`0xd0fe5a6217750e56`, box 2 `GREEN` `0xc6d2c04b71d248ed`, vertical
+`MAGENTA` `0x64328555b2a271a2`, diagonal `GREEN`
+`0x17d1c24e0897e06d`, negative-quadrant `LIME` `0xe248bc1521b3aa35`,
+negative-Y `CYAN` `0x0589d641105d9149`, world-minimum `LIME`
+`0xb5c2416f37020175`) before it was trusted. Distance: deltas (5,2,5)
+absolute, √54 ≈ 7.348, one-decimal `7.3`. Labels `6`/`3`/`6`.
+
+**Harness.** First leg under `CONFIGURED=2`, immediately after the
+offscreen point-A click: enter the Overworld above the arena XZ, poll
+the chunk column loaded, build the leg's **own platform** (`fill` stone
+94..111 at y=315, air 316..319 above; CA (100,317,100), CB (105,319,105))
+with read-backs proving CA, CB and the platform (102,315,102) all
+`minecraft:stone` — the read-back poll runs **after** teleporting onto
+the built platform, because `ctl block` reports the client's synced
+sections (the world-minimum lesson). Sneak-clear the interim End A,
+commit CA from a 1.5-south stand on the platform (100.5,316,101.5; bar
+`Point A: 100 317 100` asserted); aim at CB's centre **without clicking**
+from a level stone stand due south (stone at (105,317,109), tp
+105.5,318,109.5 — looking north, the proven brown-free aim;
+`looking-at` pos `[105,319,105]` from the single capture's `.block.pos`),
+read the bar inside its 60-tick window (still only
+`Point A: 100 317 100`) before the screenshot, screenshot the preview,
+remove the stand stone; click CB from a stone stand due south
+(105.5,318,106.5) against its south face to finish (bar
+`Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)` asserted), screenshot the
+finished box from a south stand on a stone at (102,317,110) aimed at
+the centre. Afterwards the box is sneak-cleared clicking CA, CB/CA
+removed and point A restarted in the End, restoring the only-A state
+the world-minimum leg expects — so this leg runs first and its
+`SELFTEST` exit is its own verdict. (The world-minimum/negative-Y/
+negative/mixed/reversed/diagonal/vertical leg comments now read
+second/third/fourth/fifth/sixth/seventh/eighth accordingly.) Both
+captures carry the bounded pose retry (re-aim + short wait, ≤6 captures,
+final frame asserted with unchanged thresholds; the preview's bar is
+read before its screenshot, so the retries cannot affect its 60-tick
+window); both settled on the first capture (brown=0). No assertion was
+weakened.
+
+| Leg | Command | Result | Parsed frames |
+|---|---|---|---|
+| default | `CONFIGURED=2 launcher-game.sh run measurements` | `PASS` + `EXIT:0` | preview (aim CB, no click): green **3251**, every other saturated family 0 (brown 0); finished (clicked CB): green **5379**, every other saturated family 0 (brown 0); bars: clear `Measurement cleared`, commit `Point A: 100 317 100`, aim `Point A: 100 317 100`, click `Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`, restore `Point A: 100 64 100` |
+| inverted | `SELFTEST=1 CONFIGURED=2 …` | `FAIL` + `EXIT:1` | preview green **0**, finished green **0**, every other saturated family 0 in both frames |
+
+Vision (all four PNGs opened with `read`, counts agree on every leg —
+the default pair re-counted with `count-colours.py` at respawn, the
+selftest pair read from `e2e-guard` and copied into the ceiling dir
+with the `-selftest` suffix): default preview
+(`box-ceiling-preview-default.png`, 266,295 B, sha256 `67a7d586…a8a`)
+shows the sky-blue Overworld above the y=315 platform with thin green
+preview edges running back from the floating CB stone, the crosshair
+on CB, a green `6` label on the top edge and the chat lines naming the
+317/319 setblocks; default finished (`box-ceiling-finished-default.png`,
+352,186 B, sha256 `cbea63b6…bc`) shows the whole green build-ceiling
+AABB above the platform — CB's stone at the top-right corner inside
+the box, CA's stone on the platform — with all three labels above 1
+in one frame: `6` on the top-left edge, `6` on the top edge and `3`
+on the left vertical edge. Both selftest frames (265,049 B, sha256
+`bd60b602…a04feaf51dc0396`; 345,979 B, sha256 `1b9ddab3…266e493b`)
+are the same scenes/cameras with the crosshair on CB/the centre and
+**no box at all**. The same default run re-proves the prior legs green
+in one run: world-minimum (preview lime 1788, finished lime 2574),
+negative-Y (preview cyan 1686, finished cyan 1676), negative-quadrant
+(preview lime 2253, finished lime 3627), mixed-sign (green 3358/4426),
+reversed (green 2990/4120), diagonal (green 3590/3890), vertical
+(preview magenta 2129, finished magenta 2339),
+retarget+starthide+skyhide (pink 2995 → start/sky 0 → green 2070, bar
+`Point A`), finished+preview (light_blue 1957 + pink 5540), two-box
+(light_blue 2633 + green 1574), preview pink 4987, near light_blue
+3008, far-width mid 472 at 44.1 blocks vs far 1309 at 52.2 blocks
+(> 1.5×), and the carried recipe crafted (3 gray wool / 1 iron ingot /
+2 yellow wool consumed, grid empty). Logs and frames:
+`../_shared/evidence/measurements/ceiling/`
+(`e2e-ceiling-default.log`, `e2e-ceiling-selftest.log`, `sdk-*.log`,
+both build-ceiling PNG pairs).
+
+**Ladder (pin `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`, via
+`build-slot.sh`):** `cargo +1.99.1 test --locked --offline` **46
+passed**; clippy `-D warnings` exit 0; `cargo fmt --check` (both
+sources) exit 0; `cargo horizon-mod check` exit 0 (198 items, made
+for 11cd443, native + wasm32 legs); `check measurements.hmod` exit 0
+(0.2.5, sha above); `fits … --build 11cd443…` exit 0 (`11cd443
+made for`). `BUILD_LOCAL` was unset for test/clippy/fmt and both e2e
+legs (forwarded); it was set scoped to the `check`/`fits` steps only,
+because the forwarded remote `check` lacks the wasm32 target (the
+config slice's recorded reason), with
+`HORIZON_SDK_BASE=ports/_shared/sdk/11cd443/channel`.
+
+Gates: `check-slice.py measurements --strict` exit 0;
+`check-e2e-logs.py measurements --strict` exit 0 (logs=49 ok=49; the
+pre-existing empty `repin-11cd443/e2e-recipe-selftest.log` was
+regenerated genuinely for this gate at respawn —
+`RECIPE_SELFTEST=1` → `FAIL`/`EXIT:1`, correct layout crafted
+`tape_measure x1`).
+
+### Coverage
+
+| Family | Status |
+|---|---|
+| Upstream draw config: RANDOM line/text colour per box | `tested` — preview pink, finished light_blue/green/magenta, diagonal A→F all-lengths>1, reversed diagonal F→A, mixed-sign diagonal G→H, negative-quadrant NA→NB (negative X/Z centre), negative-Y diagonal NYA→NYB (negative Y centre), world-minimum diagonal WA→WB (floor block on `min_y` -64), and now **the build-ceiling diagonal CA→CB (top block on the Overworld maximum y=319, centre [103.0, 318.5, 103.0], in the Overworld): preview green 3251 before any second click, finished green 5379 after clicking CB**, `Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`, labels `6`/`3`/`6` seen in one finished frame, bar only `Point A: 100 317 100` while aiming; `SELFTEST=1` counts both frames 0 on top of the prior legs re-proven in the same default run |
+
+No changelog entry: the package is unchanged (evidence-only slice; see the
+2026-11-21 ruling in `AGENTS.md`). Version stays 0.2.5.
+
+## Slice — large-magnitude centre diagonal (evidence-only, 2026-12-11, SDK 11cd443)
+
+Proves a diagonal measured box centred near x/z 10000 in game: every
+proven centre before sat within ~±110 of the origin, so
+`DrawBox::seed` over a large-magnitude centre component (and client
+section sync far from spawn) was unproven. **No `src/` or package byte
+changed**: `measurements.hmod` **34,300 B**, sha256
+`f6265c814435e34206e0befb25f878676bf1c26a47e8f7dca7dcb78e57d359bf`,
+version stays 0.2.5. Only the e2e harness changed (`tools/e2e.sh`,
+faraway leg first under `CONFIGURED=2`, not packaged; plus the
+PNG-variable collision fix below).
+
+**Seed derivation (re-derived from the current code at dispatch, before
+playing).** `DrawBox::seed` (`src/runtime.rs:626-648`): FNV-1a over each
+centre component's `to_bits().to_le_bytes()` and the lengths' bytes,
+finished with Murmur3 `fmix64`; `LineColour::Random` indexes
+`Dye::ALL` by `seed % 16` (`src/runtime.rs:436`; `ALL[10] = Purple`).
+Independent recomputation (Python `struct` packing, from the constants
+in the code) for FA (10000,64,10000) → FB (10005,66,10005): extent
+[10000,64,10000]..[10006,67,10006], centre [10003.0, 65.5, 10003.0],
+lengths [6,3,6], seed `0xb8626a07ec595d4a`, %16 = 10 → **PURPLE** —
+matching the brief's prediction, and the measured dye was PURPLE, so
+no stop was needed. The same recomputation reproduces the nine known
+pins (finished box 1 `LIGHT_BLUE` `0x7568ec072295d0d3`, preview C
+`PINK` `0xd0fe5a6217750e56`, box 2 `GREEN` `0xc6d2c04b71d248ed`,
+vertical `MAGENTA` `0x64328555b2a271a2`, diagonal `GREEN`
+`0x17d1c24e0897e06d`, negative-quadrant `LIME` `0xe248bc1521b3aa35`,
+negative-Y `CYAN` `0x0589d641105d9149`, world-minimum `LIME`
+`0xb5c2416f37020175`, ceiling `GREEN` `0xd74fd463f753d2dd`) before it
+was trusted. Distance: deltas (5,2,5) absolute, √54 ≈ 7.348469,
+one-decimal `7.3`. Labels `6`/`3`/`6`.
+
+**Harness.** First leg under `CONFIGURED=2`, immediately after the
+offscreen point-A click: build the leg's **own End arena** at x/z 10000
+(`fill` stone floor 9994..10011 at y=63, air 64..70 above; FA
+(10000,64,10000), FB (10005,66,10005)) with read-backs proving FA, FB
+and the floor (10002,63,10002) all `minecraft:stone` — the read-back
+poll runs **after** teleporting onto the built floor, because
+`ctl block` reports the client's synced sections.
+Sneak-clear the interim End A, commit FA from the proven 1.5-south
+stand (10000.5,64,10001.5; bar `Point A: 10000 64 10000` asserted);
+aim at FB's centre **without clicking** from a level stone stand due
+south (stone at (10005,64,10009), tp 10005.5,65,10009.5 — looking
+north, the proven brown-free aim; `looking-at` pos `[10005,66,10005]`
+from the single capture's `.block.pos`), read the bar inside its
+60-tick window (still only `Point A: 10000 64 10000`) before the
+screenshot, screenshot the preview, remove the stand stone; click FB
+from the proven 1.5-south stand (10005.5,64,10006.5) to finish (bar
+`Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)` asserted), screenshot the
+finished box from the proven level south stand translated to this box
+(10002.5,66,10010.5) aimed at the centre. Afterwards the box is
+sneak-cleared clicking FA, FB/FA removed and point A restarted in the
+End, restoring the only-A state the build-ceiling leg expects — so
+this leg runs first and its `SELFTEST` exit is its own verdict. (The
+build-ceiling/world-minimum/negative-Y/negative/mixed/reversed/
+diagonal/vertical leg comments now read
+second/third/fourth/fifth/sixth/seventh/eighth/ninth accordingly.)
+Both captures carry the bounded pose retry (re-aim + short wait, ≤6
+captures, final frame asserted with unchanged thresholds; the
+preview's bar is read before its screenshot, so the retries cannot
+affect its 60-tick window); both settled on the first capture
+(brown=0). No assertion was weakened.
+
+**One measured harness trap fixed** (attempts kept in
+`var/migration/faraway-attempt{1,2}/`): the leg's finished-PNG variable
+was named `FAR_PNG` — the same name the far-width leg below uses for
+its far screenshot — so that later screenshot overwrote this leg's
+finished frame after its in-run counts were taken (attempt 1: in-run
+purple 4347, copied PNG recounting as the far frame's light_blue;
+attempt 2 identical). Renamed to `FARAWAY_PNG`/`FARAWAY_PREVIEW_PNG`;
+the third attempt's copied frames recount exactly the logged counts.
+
+| Leg | Command | Result | Parsed frames |
+|---|---|---|---|
+| default | `CONFIGURED=2 launcher-game.sh run measurements` | `PASS` + `EXIT:0` | preview (aim FB, no click): purple **2901**, every other saturated family 0 (brown 0); finished (clicked FB): purple **3984**, every other saturated family 0 (brown 0); bars: clear `Measurement cleared`, commit `Point A: 10000 64 10000`, aim `Point A: 10000 64 10000`, click `Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`, restore `Point A: 100 64 100` |
+| inverted | `SELFTEST=1 CONFIGURED=2 …` | `FAIL` + `EXIT:1` | preview purple **0**, finished purple **0**, every other saturated family 0 in both frames |
+
+Vision (all four PNGs opened with `read`, counts agree on every leg —
+the default pair re-counted with `count-colours.py` reproducing the
+log counts exactly, 2901/3984; the selftest pair re-counted 0/0):
+default preview (`box-faraway-preview-default.png`, 717,406 B, sha256
+`2e468d40…db3`) shows the End arena at x/z 10000 (chat lines name the
+10000 teleports) with thin purple preview edges running back from the
+FB stone, the crosshair on FB, purple `6` labels and the fading
+`Point A: 10000 64 10000` bar; default finished
+(`box-faraway-finished-default.png`, 838,047 B, sha256 `b0c0cfa7…9c0`)
+shows the whole purple large-magnitude AABB from the south stand —
+FB's stone at the top-right corner inside the box, FA's corner at the
+left — with all three labels above 1 in one frame: `6` on the top
+edge, `6` on the receding edge and `3` on the left vertical edge.
+Both selftest frames (666,709 B / 827,159 B) are the same
+scenes/cameras with the crosshair on FB/the centre and **no box at
+all**. The same default run re-proves the prior legs green in one run:
+build-ceiling (preview green 3251, finished green 5376), world-minimum
+(lime 1788/2574), negative-Y (cyan 1683/2809), negative-quadrant (lime
+2221/3939), mixed-sign (green 3358/3890), reversed (green 2990/4426),
+diagonal (green 3737/3890), vertical (magenta 2246/2339),
+retarget+starthide+skyhide (pink 2996 → start/sky 0 → green 2070, bar
+`Point A`), finished+preview (light_blue 1957 + pink 5540), two-box
+(light_blue 2633 + green 1338), preview pink 4987, near light_blue
+2968, far-width mid 578 at 44.4 blocks vs far 1309 at 52.2 blocks
+(> 1.5×), and the carried recipe crafted (3 gray wool / 1 iron ingot /
+2 yellow wool consumed, grid empty). Logs and frames:
+`../_shared/evidence/measurements/faraway/`
+(`e2e-faraway-default.log`, `e2e-faraway-selftest.log`, `sdk-*.log`,
+both faraway PNG pairs).
+
+**Ladder (pin `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`, via
+`build-slot.sh`):** `cargo +1.99.1 test --locked --offline` **46
+passed**; clippy `-D warnings` exit 0; `cargo fmt --check` (both
+sources) exit 0; `cargo horizon-mod check` exit 0 (198 items, made
+for 11cd443, native + wasm32 legs); `check measurements.hmod` exit 0
+(0.2.5, sha above); `fits … --build 11cd443…` exit 0 (`11cd443 made
+for`). `BUILD_LOCAL` was unset for test/clippy/fmt and both e2e legs
+(forwarded); it was set scoped to the `check`/`fits` steps only,
+because the forwarded remote `check` lacks the wasm32 target (the
+config slice's recorded reason), with
+`HORIZON_SDK_BASE=ports/_shared/sdk/11cd443/channel`.
+
+Gates: `check-slice.py measurements --strict` exit 0;
+`check-e2e-logs.py measurements --strict` exit 0 (see the slice
+report for the counts).
+
+### Coverage
+
+| Family | Status |
+|---|---|
+| Upstream draw config: RANDOM line/text colour per box | `tested` — preview pink, finished light_blue/green/magenta, diagonal A→F all-lengths>1, reversed diagonal F→A, mixed-sign diagonal G→H, negative-quadrant NA→NB (negative X/Z centre), negative-Y diagonal NYA→NYB (negative Y centre), world-minimum diagonal WA→WB (floor block on `min_y` -64), build-ceiling diagonal CA→CB (top block on the Overworld maximum y=319), and now **the large-magnitude diagonal FA→FB (centre [10003.0, 65.5, 10003.0] at x/z 10000 in the End): preview purple 2901 before any second click, finished purple 3984 after clicking FB**, `Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`, labels `6`/`3`/`6` seen in one finished frame, bar only `Point A: 10000 64 10000` while aiming; `SELFTEST=1` counts both frames 0 on top of the prior legs re-proven in the same default run |
+
+No changelog entry: the package is unchanged (evidence-only slice; see the
+2026-11-21 ruling in `AGENTS.md`). Version stays 0.2.5.
+
+## Slice — negative large-magnitude centre diagonal (evidence-only, 2026-12-11, SDK 11cd443)
+
+Proves a diagonal measured box centred near x/z −10000 in game: the
+positive far magnitude was proven (faraway slice), but `DrawBox::seed`
+over a five-digit centre component with the sign bit set (the proven
+negative centres were only −102) and client section sync at −10000
+were not. **No `src/` or package byte changed**: `measurements.hmod`
+**34,300 B**, sha256
+`f6265c814435e34206e0befb25f878676bf1c26a47e8f7dca7dcb78e57d359bf`,
+version stays 0.2.5. Only the e2e harness changed (`tools/e2e.sh`,
+negfaraway leg first under `CONFIGURED=2`, not packaged; plus the two
+measured harness fixes below).
+
+**Seed derivation (re-derived from the current code at dispatch, before
+playing).** `DrawBox::seed` (`src/runtime.rs:626-648`): FNV-1a over each
+centre component's `to_bits().to_le_bytes()` and the lengths' bytes,
+finished with Murmur3 `fmix64`; `LineColour::Random` indexes
+`Dye::ALL` by `seed % 16` (`src/runtime.rs:436`; `ALL[10] = Purple`).
+Independent recomputation (Python `struct` packing, from the constants
+in the code) reproduces all ten known pins (finished box 1 `LIGHT_BLUE`
+`0x7568ec072295d0d3`, preview C `PINK` `0xd0fe5a6217750e56`, box 2
+`GREEN` `0xc6d2c04b71d248ed`, vertical `MAGENTA` `0x64328555b2a271a2`,
+diagonal `GREEN` `0x17d1c24e0897e06d`, negative-quadrant `LIME`
+`0xe248bc1521b3aa35`, negative-Y `CYAN` `0x0589d641105d9149`,
+world-minimum `LIME` `0xb5c2416f37020175`, ceiling `GREEN`
+`0xd74fd463f753d2dd`, faraway `PURPLE` `0xb8626a07ec595d4a`) before it
+was trusted. **One correction to the dispatch brief's arithmetic:**
+the specified blocks NA (−10000,64,−10000) → NB (−10005,66,−10005)
+give extent [−10005,64,−10005]..[−9999,67,−9999] (`box_extent`,
+`src/runtime.rs:727-734`: min / max+1 per axis), i.e. centre
+[**−10002.0**, 65.5, −10002.0] — not −10003.0 (that is the x/z mirror
+of the proven +10003 centre, whose extent would be
+[−10006..−10000]). Over the actual centre the recomputed seed is
+`0x91a0489cf9809f5a`, %16 = 10 → **PURPLE**; the brief's stated centre
+seed `0x349e412268285d6a` also reads %16 = 10 → PURPLE, so the dye
+prediction is unchanged and the measured dye was PURPLE, so no stop
+was needed. Distance: deltas (5,2,5) absolute, √54 ≈ 7.348469,
+one-decimal `7.3`. Labels `6`/`3`/`6`.
+
+**Harness.** First leg under `CONFIGURED=2`, immediately after the
+offscreen point-A click: build the leg's **own End arena** at x/z
+−10000 (`fill` stone floor −10011..−9994 at y=63, air 64..70 above;
+NA (−10000,64,−10000), NB (−10005,66,−10005)) with read-backs proving
+NA, NB and the floor (−10002,63,−10002) all `minecraft:stone` — the
+read-back poll runs **after** teleporting onto the built floor,
+because `ctl block` reports the client's synced sections.
+Sneak-clear the interim End A, commit NA from the proven 1.5-south
+stand (−9999.5,64,−9998.5; bar `Point A: -10000 64 -10000` asserted);
+aim at NB's centre **without clicking** from a level stone stand due
+south (stone at (−10005,64,−10001), tp −10004.5,65,−10000.5 — eye
+~66.6 vs NB centre 66.5, looking north, the proven brown-free aim
+transposed from the faraway leg; `looking-at` pos `[-10005,66,-10005]`
+from the single capture's `.block.pos`), read the bar inside its
+60-tick window (still only `Point A: -10000 64 -10000`) before the
+screenshot, screenshot the preview, remove the stand stone; click NB
+from the proven 1.5-south stand (−10004.5,64,−10003.5) to finish (bar
+`Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)` asserted), screenshot the
+finished box from the proven level south stand relative to this box's
+centre (−10002.5,66,−9994.5 aimed at [−10002.0, 65.5, −10002.0]).
+Afterwards the box is sneak-cleared clicking NA, NB/NA removed and
+point A restarted in the End, restoring the only-A state the
+large-magnitude leg expects — so this leg runs first and its
+`SELFTEST` exit is its own verdict. (The large-magnitude/build-ceiling/
+world-minimum/negative-Y/negative/mixed/reversed/diagonal/vertical leg
+comments now read second/third/fourth/fifth/sixth/seventh/eighth/ninth/
+tenth accordingly.) Both captures carry the bounded pose retry
+(re-aim + short wait, ≤6 captures, final frame asserted with unchanged
+thresholds; the preview's bar is read before its screenshot, so the
+retries cannot affect its 60-tick window). PNG variables are
+`NEGFARAWAY_*` (never another leg's names — the faraway collision
+lesson); the copied frames recount exactly the logged counts
+(3101/3984 default, 0/0 selftest).
+
+**Two measured harness traps fixed in the prior legs** (attempts kept
+in `var/migration/negfaraway-attempt{1,2}/`; the negfaraway leg itself
+was green on every attempt — preview purple 3423/3101, finished 3984,
+every other saturated family 0): attempt 1 failed downstream at the
+world-minimum finished frame (green=183 anti-alias fringe beside
+lime=2748, brown=35; the frame shows the correct lime box) — that
+capture's bounded pose retry now also fires on green ≥ 40; attempt 2
+failed at the diagonal preview (brown=1097, green the derived 3737) —
+that capture, previously single-shot since the reversed slice's level
+stand, now carries the bounded pose retry too. No assertion was
+weakened: every frame still asserts its dye ≥ 40 with every other
+saturated family < 40 on the captured (final) frame.
+
+| Leg | Command | Result | Parsed frames |
+|---|---|---|---|
+| default | `CONFIGURED=2 launcher-game.sh run measurements` | `PASS` + `EXIT:0` | preview (aim NB, no click): purple **3101**, every other saturated family 0 (brown 0); finished (clicked NB): purple **3984**, every other saturated family 0 (brown 0); bars: clear `Measurement cleared`, commit `Point A: -10000 64 -10000`, aim `Point A: -10000 64 -10000`, click `Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`, restore `Point A: 100 64 100` |
+| inverted | `SELFTEST=1 CONFIGURED=2 …` | `FAIL` + `EXIT:1` | preview purple **0**, finished purple **0**, every other saturated family 0 in both frames |
+
+Vision (all four PNGs opened with `read`, counts agree on every leg —
+the copied frames re-counted with `count-colours.py` reproducing the
+log counts exactly, 3101/3984 and 0/0): default preview
+(`box-negfaraway-preview-default.png`, 738,235 B, sha256
+`51712881…cabb`) shows the End arena at x/z −10000 (chat lines name
+the −10000 teleports and the −10005 stand setblock) with thin purple
+preview edges running back from the NB stone, the crosshair on NB, a
+purple `6` label and the fading `Point A: -10000 64 -10000` bar;
+default finished (`box-negfaraway-finished-default.png`, 858,809 B,
+sha256 `3447489d…c165`) shows the whole purple negative
+large-magnitude AABB from the south stand — NB's stone at the
+top-left corner inside the box, NA's block at the near-right — with
+all three labels above 1 in one frame: `6` on the top edge, `6` on
+the receding edge and `3` on the left vertical edge at the chat-band
+boundary, and the fading `Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)` bar
+behind the chat band. Both selftest frames (750,134 B / 870,233 B)
+are the same scenes/cameras with the crosshair on NB/the centre and
+**no box at all**. The same default run re-proves the prior legs green
+in one run: faraway (preview purple 3251, finished purple 3627),
+build-ceiling (green 3251/5525), world-minimum (lime 1779/3220,
+brown 36 on the finished frame), negative-Y (cyan 1713/2062),
+negative-quadrant (lime 2253/3984), mixed-sign (green 3358/4099),
+reversed (green 2990/4120), diagonal (green 3641/3890), vertical
+(magenta 2015/2339), retarget+starthide+skyhide (pink 2984 →
+start/sky 0 → green 2070, bar `Point A`), finished+preview
+(light_blue 1957 + pink 5540), two-box (light_blue 2633 + green 1338),
+preview pink 5166, near light_blue 2968, far-width mid 491 at 44.1
+blocks vs far 1378 at 52.2 blocks (> 1.5×), and the carried recipe
+crafted (3 gray wool / 1 iron ingot / 2 yellow wool consumed, grid
+empty). Logs and frames:
+`../_shared/evidence/measurements/negfaraway/`
+(`e2e-negfaraway-default.log`, `e2e-negfaraway-selftest.log`,
+`sdk-*.log`, both negfaraway PNG pairs).
+
+**Ladder (pin `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`, via
+`build-slot.sh`):** `cargo +1.99.1 test --locked --offline` **46
+passed**; clippy `-D warnings` exit 0; `cargo fmt --check` (both
+sources) exit 0; `cargo horizon-mod check` exit 0 (198 items, made
+for 11cd443, native + wasm32 legs); `check measurements.hmod` exit 0
+(0.2.5, sha above); `fits … --build 11cd443…` exit 0 (`11cd443 made
+for`). `BUILD_LOCAL` was unset for test/clippy/fmt and both e2e legs
+(forwarded); it was set scoped to the `check`/`fits` steps only,
+because the forwarded remote `check` lacks the wasm32 target (the
+config slice's recorded reason), with
+`HORIZON_SDK_BASE=ports/_shared/sdk/11cd443/channel`.
+
+Gates: `check-slice.py measurements --strict` exit 0;
+`check-e2e-logs.py measurements --strict` exit 0 (see the slice
+report for the counts).
+
+### Coverage
+
+| Family | Status |
+|---|---|
+| Upstream draw config: RANDOM line/text colour per box | `tested` — preview pink, finished light_blue/green/magenta, diagonal A→F all-lengths>1, reversed diagonal F→A, mixed-sign diagonal G→H, negative-quadrant NA→NB (negative X/Z centre), negative-Y diagonal NYA→NYB (negative Y centre), world-minimum diagonal WA→WB (floor block on `min_y` -64), build-ceiling diagonal CA→CB (top block on the Overworld maximum y=319), large-magnitude diagonal FA→FB (centre [10003.0, 65.5, 10003.0] at x/z 10000), and now **the negative large-magnitude diagonal NA→NB (centre [−10002.0, 65.5, −10002.0] at x/z −10000 in the End): preview purple 3101 before any second click, finished purple 3984 after clicking NB**, `Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`, labels `6`/`3`/`6` seen in one finished frame, bar only `Point A: -10000 64 -10000` while aiming; `SELFTEST=1` counts both frames 0 on top of the prior legs re-proven in the same default run |
+
+No changelog entry: the package is unchanged (evidence-only slice; see the
+2026-11-21 ruling in `AGENTS.md`). Version stays 0.2.5.
+
+## Slice — all-three-components-negative centre diagonal (evidence-only, 2026-12-11, SDK 11cd443)
+
+Proves a diagonal measured box whose centre has **all three components
+negative at once** in game: every prior box had at most two negative
+centre components (negative-quadrant [-102.0, 65.5, -102.0], negative-Y
+[103.0, -58.5, 103.0], negative large-magnitude [-10002.0, 65.5,
+-10002.0] at y=65.5), so `DrawBox::seed` over a centre with all three
+`f64` sign bits set was the last unproven sign combination. **No `src/`
+or package byte changed**: `measurements.hmod` **34,300 B**, sha256
+`f6265c814435e34206e0befb25f878676bf1c26a47e8f7dca7dcb78e57d359bf`,
+version stays 0.2.5. Only the e2e harness changed (`tools/e2e.sh`,
+allnegative leg first under `CONFIGURED=2`, not packaged).
+
+**Seed derivation (re-derived from the current code at dispatch, before
+playing).** `DrawBox::seed` (`src/runtime.rs:626-648`): FNV-1a over each
+centre component's `to_bits().to_le_bytes()` (sign bit included) and the
+lengths' bytes, finished with Murmur3 `fmix64`; `LineColour::Random`
+indexes `Dye::ALL` by `seed % 16` (`src/runtime.rs:436`; `ALL[14] = Red`).
+Independent recomputation (Python `struct` packing, from the constants
+in the code; script `var/migration/allnegative-seed.py`) reproduces all
+eleven known pins (finished box 1 LIGHT_BLUE `0x7568ec072295d0d3`,
+preview C PINK `0xd0fe5a6217750e56`, box 2 GREEN
+`0xc6d2c04b71d248ed`, vertical MAGENTA `0x64328555b2a271a2`, diagonal
+GREEN `0x17d1c24e0897e06d`, negative-quadrant LIME
+`0xe248bc1521b3aa35`, negative-Y CYAN `0x0589d641105d9149`, world-minimum
+LIME `0xb5c2416f37020175`, ceiling GREEN `0xd74fd463f753d2dd`, faraway
+PURPLE `0xb8626a07ec595d4a`, negfaraway PURPLE `0x91a0489cf9809f5a`)
+before it was trusted. For YA (−100,−60,−100) → YB (−105,−58,−105):
+extent [−105,−60,−105]..[−99,−57,−99] (`box_extent`,
+`src/runtime.rs:727-734`: min / max+1 per axis), centre
+[**−102.0, −58.5, −102.0**], lengths [6,3,6] — the brief's stated centre
+is correct as derived from the extent. Seed `0xa6ba06446c7a1f2e`,
+%16 = 14 → **RED**, matching the dispatch recomputation, so no stop was
+needed (the stop condition was a measured dye differing from RED).
+Distance: deltas (5,2,5) absolute, √54 ≈ 7.348469, one-decimal `7.3`.
+Labels `6`/`3`/`6`.
+
+**Harness.** First leg under `CONFIGURED=2`, immediately after the
+offscreen point-A click: build the leg's **own Overworld arena** (the
+End's `min_y` is 0, the negative-Y slice's lesson; `fill` stone floor
+−111..−94 at y=−61, air −60..−54 above; YA (−100,−60,−100), YB
+(−105,−58,−105)) with read-backs proving YA, YB and the floor
+(−102,−61,−102) all `minecraft:stone` — the read-back poll runs **after**
+teleporting onto the built floor, because `ctl block` reports the
+client's synced sections. The arena is **sealed in a stone shell**
+(walls at x/z −112 and −93, ceiling at y=−53, built with the arena):
+attempt 1 (`var/migration/allnegative-attempt1/`) measured a lava lake
+east of this XZ flowing into the unsealed cavity — brown=21860 in the
+preview frame, 99% on its right side (pixel-region analysis), with red
+already the derived 1688 preview / 4091 finished and every bar correct;
+the shell dams the flow and its light, and no assertion was weakened.
+Sneak-clear the interim End A, commit YA from the proven 1.5-south stand
+(−99.5,−60,−98.5; bar `Point A: -100 -60 -100` asserted); aim at YB's
+centre **without clicking** from a level stone stand due south (stone at
+(−105,−60,−101), tp −104.5,−59,−100.5 — eye ~−57.4 vs YB centre −57.5,
+looking north, the proven brown-free aim; `looking-at` pos
+`[-105,-58,-105]` from the single capture's `.block.pos`), read the bar
+inside its 60-tick window (still only `Point A: -100 -60 -100`) before
+the screenshot, screenshot the preview, remove the stand stone; click
+YB from the proven 1.5-south stand (−104.5,−60,−103.5) to finish (bar
+`Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)` asserted), screenshot the
+finished box from the proven level south stand relative to this centre
+(−102.5,−58,−94.5 aimed at [−102.0, −58.5, −102.0]). Afterwards the box
+is sneak-cleared clicking YA, YB/YA removed and point A restarted in
+the End, restoring the only-A state the negative large-magnitude leg
+expects — so this leg runs first and its `SELFTEST` exit is its own
+verdict. (The negative-large-magnitude/large-magnitude/build-ceiling/
+world-minimum/negative-Y/negative/mixed/reversed/diagonal/vertical leg
+comments now read second/third/fourth/fifth/sixth/seventh/eighth/ninth/
+tenth/eleventh accordingly.) Both captures carry the bounded pose retry
+(re-aim + short wait, ≤6 captures, final frame asserted with unchanged
+thresholds; the preview's bar is read before its screenshot, so the
+retries cannot affect its 60-tick window); both settled on the first
+capture (brown=0). PNG variables are `ALLNEGATIVE_*` (never another
+leg's names — the faraway collision lesson); the copied frames recount
+exactly the logged counts (1909/1214 default, 0/0 selftest).
+
+| Leg | Command | Result | Parsed frames |
+|---|---|---|---|
+| default | `CONFIGURED=2 launcher-game.sh run measurements` | `PASS` + `EXIT:0` | preview (aim YB, no click): red **1909**, every other saturated family 0 (brown 0); finished (clicked YB): red **1214**, every other saturated family 0 (brown 0); bars: clear `Measurement cleared`, commit `Point A: -100 -60 -100`, aim `Point A: -100 -60 -100`, click `Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`, restore `Point A: 100 64 100` |
+| inverted | `SELFTEST=1 CONFIGURED=2 …` | `FAIL` + `EXIT:1` | preview red **0**; finished red **0**; every other saturated family 0 in both frames |
+
+Vision (all four PNGs opened with `read`; counts agree on every leg —
+the copied frames re-counted with `count-colours.py` reproducing the
+log counts exactly, 1909/1214 default and 0/0 selftest): default
+preview (`box-allnegative-preview-default.png`, 124,835 B, sha256
+`1680bce37bc4a2ea9e136cb3ff9d063b10c63dcc2ce414531db2e09fc51d1511`) shows
+the dark sealed Overworld cavity (chat lines name the −100.5 teleports
+and the −105 stand setblock) with thin red preview edges running back
+from the crosshair on YB's stone and a red `6` label on the top edge;
+default finished (`box-allnegative-finished-default.png`, 152,658 B,
+sha256 `bc0e045a48121324e5b0e0f67386cf5238557ba67969ca3880f436c49c450ea9`)
+shows the whole red all-negative AABB against the cavity — with all
+three labels above 1 in one frame: `6` on the top edge, `6` on the
+receding edge and `3` on the left vertical edge, and the fading
+`Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)` bar behind the chat band.
+Both selftest frames (118,186 B `898c2c9e…59`; 143,969 B `583ac988…e92`)
+are the same scenes/cameras with the crosshair on YB/the centre and
+**no box at all**. The same default run re-proves the prior legs green
+in one run: negfaraway (preview purple 2101, finished purple 3977),
+faraway (purple 3251/3627), build-ceiling (green 3251/5326),
+world-minimum (lime 1761/3462), negative-Y (cyan 1690/2546, brown 10 on
+the finished frame), negative-quadrant (lime 2282/3627), mixed-sign
+(green 3520/5167), reversed (green 2990/4120), diagonal (green
+3737/3890), vertical (magenta 2009/2339), retarget+starthide+skyhide
+(pink 3467 → start/sky 0 → green 2130, bar `Point A`),
+finished+preview (light_blue 1957 + pink 5540), two-box (light_blue
+2633 + green 1646), preview pink 4975, near light_blue 2968,
+far-width mid 493 at 44.1 blocks vs far 1372 at 52.3 blocks (> 1.5×),
+and the carried recipe crafted (3 gray wool / 1 iron ingot / 2 yellow
+wool consumed, grid empty). Logs and frames:
+`../_shared/evidence/measurements/allnegative/`
+(`e2e-allnegative-default.log`, `e2e-allnegative-selftest.log`,
+`sdk-*.log`, both allnegative PNG pairs). Attempt 1 log/frames:
+`var/migration/allnegative-attempt1/`.
+
+**Ladder (pin `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`, via
+`build-slot.sh`):** `cargo +1.99.1 test --locked --offline` **46
+passed**; clippy `-D warnings` exit 0; `cargo fmt --check` (both
+sources) exit 0; `cargo horizon-mod check` exit 0 (198 items, made for
+11cd443, native + wasm32 legs); `check measurements.hmod` exit 0
+(0.2.5, sha above); `fits … --build 11cd443…` exit 0 (`11cd443  made
+for`). `BUILD_LOCAL` was unset for test/clippy/fmt and both e2e legs
+(forwarded); it was set scoped to the `check`/`fits` steps only,
+because the forwarded remote `check` lacks the wasm32 target (the
+config slice's recorded reason), with
+`HORIZON_SDK_BASE=ports/_shared/sdk/11cd443/channel`.
+
+Gates: `check-slice.py measurements --strict` exit 0;
+`check-e2e-logs.py measurements --strict` exit 0 (see the slice report
+for the counts; the pre-existing empty
+`repin-11cd443/e2e-recipe-selftest.log` was regenerated genuinely for
+this gate — `RECIPE_SELFTEST=1` → `FAIL`/`EXIT:1`, correct layout
+crafted `tape_measure x1`).
+
+### Coverage
+
+| Family | Status |
+|---|---|
+| Upstream draw config: RANDOM line/text colour per box | `tested` — preview pink, finished light_blue/green/magenta, diagonal A→F all-lengths>1, reversed diagonal F→A, mixed-sign diagonal G→H, negative-quadrant NA→NB (negative X/Z centre), negative-Y diagonal NYA→NYB (negative Y centre), world-minimum diagonal WA→WB, build-ceiling diagonal CA→CB, large-magnitude diagonal FA→FB, negative large-magnitude diagonal NA→NB, and now **the all-three-negative centre diagonal YA→YB (centre [−102.0, −58.5, −102.0], all three sign bits set, in the sealed Overworld arena): preview red 1909 before any second click, finished red 1214 after clicking YB**, `Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`, labels `6`/`3`/`6` seen in one finished frame, bar only `Point A: -100 -60 -100` while aiming; `SELFTEST=1` counts both frames 0 on top of the prior legs re-proven in the same default run |
+
+No changelog entry: the package is unchanged (evidence-only slice; see the
+2026-11-21 ruling in `AGENTS.md`). Version stays 0.2.5.
+
+## Slice — first box in the Nether (evidence-only, 2026-12-11, SDK 11cd443)
+
+Proves the first measured box drawn in the **Nether** in game: every
+prior box was End or Overworld, so client section sync and dimension
+rendering for a measured box in `minecraft:the_nether` were unproven.
+**No `src/` or package byte changed**: `measurements.hmod` **34,300 B**,
+sha256 `f6265c814435e34206e0befb25f878676bf1c26a47e8f7dca7dcb78e57d359bf`,
+version stays 0.2.5. Only the e2e harness changed (`tools/e2e.sh`,
+nether leg first under `CONFIGURED=2`, not packaged).
+
+**Seed derivation (re-derived from the current code at dispatch, before
+playing).** `DrawBox::seed` (`src/runtime.rs:626-648`): FNV-1a over each
+centre component's `to_bits().to_le_bytes()` and the lengths' bytes,
+finished with Murmur3 `fmix64`; `LineColour::Random` indexes `Dye::ALL`
+by `seed % 16` (`src/runtime.rs:436`; `ALL[9] = Cyan`). Independent
+recomputation (Python `struct` packing, from the constants in the code;
+script `var/migration/nether-seed.py`) reproduces all twelve known pins
+(finished box 1 LIGHT_BLUE `0x7568ec072295d0d3`, preview C PINK
+`0xd0fe5a6217750e56`, box 2 GREEN `0xc6d2c04b71d248ed`, vertical
+MAGENTA `0x64328555b2a271a2`, diagonal GREEN `0x17d1c24e0897e06d`,
+negative-quadrant LIME `0xe248bc1521b3aa35`, negative-Y CYAN
+`0x0589d641105d9149`, world-minimum LIME `0xb5c2416f37020175`, ceiling
+GREEN `0xd74fd463f753d2dd`, faraway PURPLE `0xb8626a07ec595d4a`,
+negfaraway PURPLE `0x91a0489cf9809f5a`, allnegative RED
+`0xa6ba06446c7a1f2e`) before it was trusted. For NA (−100,1,−100) → NB
+(−105,3,−105): extent [−105,1,−105]..[−99,4,−99] (`box_extent`,
+`src/runtime.rs:727-734`: min / max+1 per axis), centre
+[**−102.0, 2.5, −102.0**], lengths [6,3,6] — the brief's stated centre
+is correct as derived from the extent. Seed `0x80714ebd07703359`,
+%16 = 9 → **CYAN**, matching the dispatch recomputation exactly, so no
+stop was needed (the stop condition was a measured dye differing from
+CYAN), and the measured dye was CYAN. Distance: deltas (5,2,5)
+absolute, √54 ≈ 7.348469, one-decimal `7.3`. Labels `6`/`3`/`6`.
+
+**Harness.** First leg under `CONFIGURED=2`, immediately after the
+offscreen point-A click: enter the Nether with a bounded dimension
+retry and **assert `ctl state` dimension `minecraft:the_nether`**
+(logged after entry and again at the read-backs), poll the chunk
+column loaded, build the leg's **own sealed arena** (`fill` stone floor
+−111..−94 at y=0, air 1..7 above; stone shell: walls at x/z −112 and
+−93 from y=0 to y=8, ceiling at y=8 — the allnegative shell transposed
++61 Y, sealing out Nether lava/fire), stones NA (−100,1,−100) and NB
+(−105,3,−105), with read-backs proving NA, NB and the floor
+(−102,0,−102) all `minecraft:stone` — the read-back poll runs **after**
+teleporting onto the floor, because `ctl block` reports the client's
+synced sections. Sneak-clear the interim End A, commit NA from the
+proven 1.5-south stand (−99.5,1,−98.5; bar `Point A: -100 1 -100`
+asserted); aim at NB's centre **without clicking** from a level stone
+stand due south (stone at (−105,1,−101), tp −104.5,2,−100.5 — eye
+~3.6 vs NB centre 3.5, looking north, the proven brown-free aim;
+`looking-at` pos `[-105,3,-105]` from the single capture's
+`.block.pos`), read the bar inside its 60-tick window (still only
+`Point A: -100 1 -100`) before the screenshot, screenshot the preview,
+remove the stand stone; click NB from the proven 1.5-south stand
+(−104.5,1,−103.5) to finish (bar `Distance: 7.3 blocks (X: 5, Y: 2,
+Z: 5)` asserted), screenshot the finished box from the proven level
+south stand relative to this centre (−102.5,3,−94.5 aimed at
+[−102.0, 2.5, −102.0]; the player's feet settle at y=1 on the floor,
+`ctl state` dimension `minecraft:the_nether`). Afterwards the box is
+sneak-cleared clicking NA, NB/NA removed and point A restarted in the
+End, restoring the only-A state the allnegative leg expects — so this
+leg runs first and its `SELFTEST` exit is its own verdict. (The
+allnegative/negative-large-magnitude/large-magnitude/build-ceiling/
+world-minimum/negative-Y/negative/mixed/reversed/diagonal/vertical leg
+comments now read second/third/fourth/fifth/sixth/seventh/eighth/ninth/
+tenth/eleventh/twelfth accordingly.) Both captures carry the bounded
+pose retry (re-aim + short wait, ≤6 captures, final frame asserted with
+unchanged thresholds; the preview's bar is read before its screenshot);
+both settled on the first capture (brown=0). PNG variables are
+`NETHER_*` (never another leg's names — the faraway collision lesson);
+the copied frames recount exactly the logged counts (1304/1408 default,
+0/0 selftest).
+
+| Leg | Command | Result | Parsed frames |
+|---|---|---|---|
+| default | `CONFIGURED=2 launcher-game.sh run measurements` | `PASS` + `EXIT:0` | preview (aim NB, no click): cyan **1304**, every other saturated family 0 (brown 0); finished (clicked NB): cyan **1408**, every other saturated family 0 (brown 0); bars: clear `Measurement cleared`, commit `Point A: -100 1 -100`, aim `Point A: -100 1 -100`, click `Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`, restore `Point A: 100 64 100` |
+| inverted | `SELFTEST=1 CONFIGURED=2 …` | `FAIL` + `EXIT:1` | preview cyan **0**; finished cyan **0**; every other saturated family 0 in both frames |
+
+Vision (all four PNGs opened with `read`, counts agree on every leg —
+the copied frames re-counted with `count-colours.py` reproducing the
+log counts exactly, 1304/1408 default and 0/0 selftest): default
+preview (`box-nether-preview-default.png`, 383,031 B, sha256
+`e35dccc7…c22`) shows the dark sealed Nether cavity (chat lines name
+the −100.5 teleports and the −105 stand setblock) with thin cyan
+preview edges running back from the crosshair on NB's stone and a cyan
+`6` label on the top edge; default finished
+(`box-nether-finished-default.png`, 456,903 B, sha256 `8509d64e…a608`)
+shows the whole cyan Nether AABB against the cavity — with all three
+labels above 1 in one frame: `6` on the top edge, `6` on the receding
+edge and `3` on the left vertical edge (partly behind the chat overlay,
+verified in a 2× crop of the frame), and the fading
+`Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)` bar behind the chat band.
+Both selftest frames (378,785 B, sha256 `1425282f…0c2`; 473,605 B,
+sha256 `6ab26416…ae7`) are the same scenes/cameras with the crosshair
+on NB/the centre and **no box at all**. The same default run re-proves
+the prior legs green in one run: allnegative (red 1761/1276),
+negfaraway (purple 2108/3627), faraway (purple 3251/3627), build-ceiling
+(green 3251/5334), world-minimum (lime 1784/2572), negative-Y (cyan
+1684/2585), negative-quadrant (lime 2253/3627), mixed-sign (green
+3358/5167), reversed (green 2990/4120), diagonal (green 3737/3890),
+vertical (magenta 2009/2339), retarget+starthide+skyhide (pink 2960 →
+start/sky 0 → green 2070, bar `Point A`), finished+preview (light_blue
+1957 + pink 5540), two-box (light_blue 2633 + green 1338), preview pink
+5147, near light_blue 2968, far-width mid 613 at 45.0 blocks vs far
+1306 at 52.1 blocks (> 1.5×), and the carried recipe crafted (3 gray
+wool / 1 iron ingot / 2 yellow wool consumed, grid empty). Logs and
+frames: `../_shared/evidence/measurements/nether/`
+(`e2e-nether-default.log`, `e2e-nether-selftest.log`, `sdk-*.log`,
+both nether PNG pairs).
+
+**Ladder (pin `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`, via
+`build-slot.sh`):** `cargo +1.99.1 test --locked --offline` **46
+passed**; clippy `-D warnings` exit 0; `cargo fmt --check` (both
+sources) exit 0; `cargo horizon-mod check` exit 0 (198 items, made for
+11cd443, native + wasm32 legs); `check measurements.hmod` exit 0
+(0.2.5, sha above); `fits … --build 11cd443…` exit 0 (`11cd443 made
+for`). `BUILD_LOCAL` was unset for test/clippy/fmt and both e2e legs
+(forwarded); it was set scoped to the `check`/`fits` steps only,
+because the forwarded remote `check` lacks the wasm32 target (the
+config slice's recorded reason), with
+`HORIZON_SDK_BASE=ports/_shared/sdk/11cd443/channel`.
+
+Gates: `check-slice.py measurements --strict` exit 0;
+`check-e2e-logs.py measurements --strict` exit 0 (logs=57, ok=57; the
+pre-existing empty `repin-11cd443/e2e-recipe-selftest.log` was
+regenerated genuinely for this gate — `RECIPE_SELFTEST=1` →
+`FAIL`/`EXIT:1`, correct layout crafted `tape_measure x1`).
+
+### Coverage
+
+| Family | Status |
+|---|---|
+| Upstream draw config: RANDOM line/text colour per box | `tested` — preview pink, finished light_blue/green/magenta, diagonal A→F all-lengths>1, reversed diagonal F→A, mixed-sign diagonal G→H, negative-quadrant NA→NB, negative-Y diagonal NYA→NYB, world-minimum diagonal WA→WB, build-ceiling diagonal CA→CB, large-magnitude diagonal FA→FB, negative large-magnitude diagonal NA→NB, all-three-negative centre diagonal YA→YB, and now **the first Nether diagonal NA→NB (centre [−102.0, 2.5, −102.0] in `minecraft:the_nether`, dimension asserted from `ctl state`, sealed stone-shell arena at y=0..8): preview cyan 1304 before any second click, finished cyan 1408 after clicking NB**, `Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`, labels `6`/`3`/`6` seen in one finished frame, bar only `Point A: -100 1 -100` while aiming; `SELFTEST=1` counts both frames 0 on top of the prior legs re-proven in the same default run |
+
+No changelog entry: the package is unchanged (evidence-only slice; see the
+2026-11-21 ruling in `AGENTS.md`). Version stays 0.2.5.
+
+## Slice — dimension-change session reset (0.2.6, 2026-12-11, SDK 11cd443)
+
+Proves in game that a dimension change resets the pending measurement
+session — the nether slice's gap, where every leg sneak-cleared before
+teleporting, so a stale cross-dimension session would have passed
+unnoticed. The server readout reset held; the **client mirror did not**,
+and that measured defect is fixed here, so the package bumps to **0.2.6**
+(**35,065 B**, sha256
+`8e0a0169117d768bd8bb65cdf522d7b4a448a23306f9709e564762316568a6a1`, was
+0.2.5 34,300 B `f6265c81…57d359bf`). Only `tools/e2e.sh` (the dimreset
+leg, not packaged), `src/lib.rs` (the fix) and the two version strings
+changed.
+
+**Stale-distance derivation (stated before playing).** The offscreen leg
+commits only End A **(100,64,100)** in `minecraft:the_end`. Teleporting
+to the Nether arena **without clearing** and clicking NA (−100,1,−100)
+against a stale session would read deltas (200,63,200):
+√(200²+63²+200²) = √83969 ≈ 289.774 → `Distance: 289.8 blocks (X: 200,
+Y: 63, Z: 200)`. The expected fresh bar is `Point A: -100 1 -100`; the
+harness asserts the stale string absent by name before the fresh one.
+The NA→NB box is the nether slice's: centre [−102.0, 2.5, −102.0],
+lengths [6,3,6], seed `0x80714ebd07703359` %16 = 9 → **CYAN** (recomputed
+from `DrawBox::seed`, `src/runtime.rs:626-648`, reproducing all twelve
+known pins; script `var/migration/nether-seed.py`, SEED_EXIT:0).
+
+**Defect measured on attempt 1** (`var/migration/dimreset-attempt1/`:
+log + both frames). The server bar was fresh — `Point A: -100 1 -100`,
+no 289.8 — but the preview frame held **cyan 0** and the finished frame
+**cyan 0 with magenta 617**: one magenta edge crossing the arena. Root
+cause (`src/lib.rs` pre-fix, the dimension check at the old lines
+349-352): on a dimension mismatch only the **server** session was
+cleared; the client mirror session then received the same click and
+*completed* the stale End A→NA measurement, so nothing previewed
+NA→NB and the huge stale box (centre [0.5, 33.0, 0.5], lengths
+[201,64,201]) drew in the Nether. Vision agreed: the attempt preview
+shows the crosshair on NB's stone with no box at all; the finished
+frame shows a single magenta line crossing the cavity.
+
+**TDD fix.** The click application was extracted from `use_on` into
+`State::apply_click` (`src/lib.rs`, both halves, dimension-scoped) with
+the new unit test `a_click_in_another_dimension_starts_both_sessions_clean`
+first: red against the extracted-but-unfixed code — 46 passed, 1 failed,
+`boxes` centre `[0.5, 33.0, 0.5]` lengths `[201, 64, 201]` where
+`[-102.0, 2.5, -102.0]` / `[6, 3, 6]` were expected
+(`evidence/measurements/dimreset/sdk-test-red.log`, exit 101). The fix
+is three lines: the dimension-change branch now also clears the client
+mirror session before the click is mirrored. Green after: **47 passed**.
+
+**Harness.** First leg under `CONFIGURED=2`, immediately after the
+offscreen point-A click: enter the Nether with the bounded retry and
+the dimension asserted from `ctl state` (after entry, at the read-backs
+and again immediately before the NA click), build the nether slice's
+own sealed arena (stone floor y=0, NA/NB set, stone shell), poll the
+read-backs proving NA/NB/floor stone — and **sneak-clear nothing**.
+Click NA from the proven stand (bar asserted fresh, stale string
+asserted absent by name), aim NB without clicking from the proven
+level stand (`looking-at` pos `[-105,3,-105]`), read the bar (still
+only `Point A: -100 1 -100`), screenshot the preview, click NB
+(`Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`), screenshot the finished
+box from the proven stand (−102.5,3,−94.5 at centre). Both captures
+carry the bounded pose retry; both settled first capture (brown=0).
+PNG variables are `DIMRESET_*`. Afterwards the finished box is
+sneak-cleared in the Nether, NA/NB removed and point A restarted in
+the End, restoring exactly the only-A state the nether leg (now
+second) expects. (Downstream leg comments shifted by one ordinal:
+nether second, allnegative third, …, vertical thirteenth.)
+
+| Leg | Command | Result | Parsed frames |
+|---|---|---|---|
+| default | `CONFIGURED=2 launcher-game.sh run measurements --rebuild` | `PASS` + `EXIT:0` | preview (aim NB, no click): cyan **1094**, every other saturated family 0 (brown 0); finished (clicked NB): cyan **1113**, every other saturated family 0 (brown 0); dimension asserted `minecraft:the_nether` at entry, read-backs, before the NA click and in the finished frame's `ctl state`; bars: NA fresh `Point A: -100 1 -100` (stale `Distance: 289.8 …` absent), aim only-A, click `Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`, restore `Measurement cleared` then `Point A: 100 64 100` |
+| inverted | `SELFTEST=1 CONFIGURED=2 …` | `FAIL` + `EXIT:1` | preview cyan **0**, finished cyan **0**, every other saturated family 0 in both frames |
+
+Vision (all four final PNGs opened with `read`; the copied frames
+re-count exactly, 1094/1113 default and 0/0 selftest): default preview
+(`box-dimreset-preview-default.png`, 385,697 B, sha256 `3cd2f0c6…9aa369d`)
+shows thin cyan preview edges running back from the crosshair on NB's
+stone with a cyan `6` label; default finished
+(`box-dimreset-finished-default.png`, 451,632 B, sha256
+`e40d80a8…b9b8`) shows the whole cyan Nether AABB — labels `6` on the
+top edge, `6` on the receding edge and `3` on the left vertical edge at
+the chat-band boundary — and the fading distance bar. Both selftest
+frames are the same scenes/cameras with no box at all. The same default
+run re-proves every prior leg green in one run: nether (cyan
+1066/1113), allnegative (red 1761/1804), negfaraway (purple
+2212/3627), faraway (purple 3251/3627), build-ceiling (green
+3251/5348), world-minimum (lime 1770/2568), negative-Y (cyan
+1682/3011), negative-quadrant (lime 2282/3627), mixed-sign (green
+3358/4120), reversed (green 2990/4120), diagonal (green 3719/3890),
+vertical (magenta 2009/2339), retarget+starthide+skyhide (pink 3030 →
+start/sky 0 → green 2070, bar `Point A`), finished+preview (light_blue
+1957 + pink 5563), two-box (light_blue 2633 + green 1338), preview pink
+4987, near light_blue 2968, far-width mid 490 at 44.1 blocks vs far
+1372 at 52.2 blocks (> 1.5×), and the carried recipe crafted (3 gray
+wool / 1 iron ingot / 2 yellow wool consumed, grid empty). Logs and
+frames: `../_shared/evidence/measurements/dimreset/`
+(`e2e-dimreset-default.log`, `e2e-dimreset-selftest.log`, `sdk-*.log`,
+both dimreset PNG pairs); attempt 1 in
+`var/migration/dimreset-attempt1/`.
+
+**Ladder (pin `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`, via
+`build-slot.sh`):** `cargo +1.99.1 test --locked --offline` **47
+passed** (red log above for the TDD step); clippy `-D warnings` exit 0;
+`cargo fmt --check` (both sources) exit 0; `cargo horizon-mod check`
+exit 0 (198 items, made for 11cd443, native + wasm32 legs);
+`check measurements.hmod` exit 0 (0.2.6, sha above); `fits …
+--build 11cd443…` exit 0 (`11cd443  made for`); two package builds
+byte-identical. `BUILD_LOCAL` was unset for test/clippy/fmt and both
+e2e legs (forwarded); it was set scoped to the package
+`build`/`check`/`fits` steps only, because the forwarded remote
+`check` lacks the wasm32 target (the config slice's recorded reason),
+with `HORIZON_SDK_BASE=ports/_shared/sdk/11cd443/channel`. One
+launcher transient: the first `--rebuild` was refused with "A native
+build or cache cleanup is running" while another agent held the shared
+launcher cache; the immediate retry built and ran green (the failed
+attempt's 21-line log was overwritten by the retry, this note is its
+record).
+
+Gates: `check-slice.py measurements --strict` exit 0;
+`check-e2e-logs.py measurements --strict` exit 0 (see the slice report
+for the counts).
+
+### Coverage
+
+| Family | Status |
+|---|---|
+| Upstream draw config: RANDOM line/text colour per box | `tested` — … and now **the dimension-change reset: with only End A (100,64,100) committed and no clear, clicking NA in the Nether reads a fresh `Point A: -100 1 -100` (stale `Distance: 289.8 blocks (X: 200, Y: 63, Z: 200)` absent by name), preview cyan 1094 before any second click, finished cyan 1113 after clicking NB**, `Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`, labels `6`/`3`/`6`; `SELFTEST=1` counts both frames 0. The first attempt measured the port defect this fixes (server fresh, client stale: preview cyan 0, finished magenta 617) — TDD red unit test, then the client mirror clears with the server session |
+| Dimension-change session reset (server + client mirror) | `tested` — this slice (0.2.6); `State::apply_click` unit test `a_click_in_another_dimension_starts_both_sessions_clean` |
+
+**Changelog for 0.2.6** (for the publishing slice): "Fix the
+dimension-change reset on the drawn-box half: the client mirror session
+was not cleared when a click arrived in another dimension, so it
+completed the stale cross-dimension measurement and drew that huge box
+in the new dimension (measured in game: preview empty, a magenta edge
+across the Nether arena). Both sessions now start clean on a dimension
+change (`State::apply_click`); the action-bar reset already behaved
+this way. In-game proof: clicking NA with only the End point committed
+reads a fresh `Point A`, the NB preview and finished box draw CYAN."
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
 ## Next slice
 
-Two finished boxes on screen at once, proving `RANDOM` picks **per box** in a
-single frame (so far each box was proven alone: preview pink, finished
-light_blue, never simultaneously). In-game assertion: in the existing arena
-make box 1 (100,64,100)→(105,64,100) (seeds `LIGHT_BLUE`) and box 2
-(100,64,100)→(100,64,105) (seeds `GREEN` — add both to the runtime pin test),
-screenshot from the near stand, and assert with `count-colours.py` that
-light_blue >= 40 **and** green >= 40 while every other saturated family
-counts < 40; the `SELFTEST=1` draw-skip leg must count both at 0
-(`FAIL`/`EXIT:1`). Logic tier, no new content, no code change expected;
-would ship as an evidence-only slice on 0.2.5.
+The reset now clears both halves **at the first click** in the new
+dimension, but a *finished* box from the old dimension still draws
+between the teleport and that first click: `submit_custom_geometry`
+submits the client session's boxes with no dimension check, while
+upstream renders a box only in its own dimension
+(`MeasurementBox.java:85-86`, recorded in the semantics table above) —
+attempt 1's magenta edge was exactly such a stale finished box drawn
+in the Nether. In-game assertion: under `CONFIGURED=2`, finish the
+dimreset Nether box (cyan 1113 frame), sneak-clear nothing, teleport
+back to the End and stand at the same coordinates the box occupies
+(−102.5,3,−94.5 in the End void, dimension asserted `minecraft:the_end`
+from `ctl state`), aim at the centre [−102.0, 2.5, −102.0] and
+screenshot **before any click**: CYAN must be 0 (every saturated family
+< 40) while the stale finished box would draw cyan ≥ 40 there today;
+then click the End arena block A (100,64,100) — bar must read fresh
+`Point A: 100 64 100` and the stale box must stay gone in a second
+frame. `SELFTEST=1` every frame 0 (`FAIL`/`EXIT:1`). Feasibility
+starting point: tag `ClientBoxes` with the dimension its clicks were
+mirrored in (known in `State::apply_click`) and compare against the
+client host's current dimension in `submit_custom_geometry`
+(`ConfigHost::dimension()` at the pin) — if the measured frame shows
+the stale box, that is a second measured defect in the same family:
+TDD-fix minimally and bump. Logic tier. (Separately, the manifest
+description still says the original "reports as text instead",
+superseded in 0.2.3 — left for the publishing slice, as every slice
+since has recorded.)
 
 Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices

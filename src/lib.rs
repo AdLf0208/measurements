@@ -22,7 +22,7 @@ use mod_api::{
     ServerTickPhase, SubmitCustomGeometryEvent, Text, UseOnEvent, WorldDepth, WorldLine, WorldText,
 };
 
-use runtime::{DrawConfig, Point, Session, axis_labels, is_tape_measure, readout};
+use runtime::{DrawConfig, Outcome, Point, Session, axis_labels, is_tape_measure, readout};
 
 /// This mod's id: the config's `mod_id`, checked against every config the game announces.
 const MOD_ID: &str = "measurements";
@@ -63,6 +63,45 @@ struct State {
     /// client settings, parsed by `config_loading`/`config_reloading` and read
     /// by `submit_custom_geometry`. Defaults until the game announces the file.
     draw_config: DrawConfig,
+}
+
+impl State {
+    /// Apply one click in `dimension` to both halves of a player's sessions
+    /// and return the server session's outcome (the action-bar line).
+    ///
+    /// Both sessions are dimension-scoped: a click in another dimension
+    /// than the session's starts clean, on the server half (the readout)
+    /// and on the client half (the drawn box) alike -- clearing only the
+    /// server left the client mirror to complete the stale cross-dimension
+    /// measurement and draw it in the new dimension (the dimreset slice).
+    /// The client half draws from its own copy of the session, recorded
+    /// here from the same click, so the box on screen matches the line in
+    /// the action bar; a committed click ends the preview.
+    fn apply_click(&mut self, uuid: u128, dimension: &str, at: Point, sneaking: bool) -> Outcome {
+        let held = self
+            .players
+            .entry(uuid)
+            .or_insert_with(|| PlayerMeasurements {
+                dimension: dimension.to_owned(),
+                session: Session::new(),
+            });
+        let mut dimension_changed = false;
+        if held.dimension != dimension {
+            held.dimension = dimension.to_owned();
+            held.session.clear();
+            dimension_changed = true;
+        }
+        let reply = held.session.click(at, sneaking);
+        let drawn = self.client.entry(uuid).or_insert_with(|| ClientBoxes {
+            session: Session::new(),
+        });
+        if dimension_changed {
+            drawn.session.clear();
+        }
+        drawn.session.click(at, sneaking);
+        drawn.session.preview(None);
+        reply
+    }
 }
 
 /// The state the hooks and the tape measure's Part share.
@@ -333,40 +372,10 @@ impl ItemPart for TapeMeasure {
         let dimension = player.dimension(host)?.to_string();
         let sneaking = player.entity().is_shift_key_down(host).unwrap_or_default();
         let at = Point::from_array(event.pos);
-        let outcome = {
-            // Only the pure call runs under the lock; the action bar below is game work.
-            let mut state = lock(&self.state);
-            let PlayerMeasurements {
-                dimension: held,
-                session,
-            } = state
-                .players
-                .entry(player.uuid())
-                .or_insert_with(|| PlayerMeasurements {
-                    dimension: dimension.clone(),
-                    session: Session::new(),
-                });
-            if *held != dimension {
-                held.clone_from(&dimension);
-                session.clear();
-            }
-            // The client half draws from its own copy of the session, recorded here from the
-            // same click, so the box on screen matches the line in the action bar. A single-player
-            // process runs both halves, so this server-side mirror is what the same process
-            // then submits from `submit_custom_geometry`.
-            let reply = session.click(at, sneaking);
-            let drawn = state
-                .client
-                .entry(player.uuid())
-                .or_insert_with(|| ClientBoxes {
-                    session: Session::new(),
-                });
-            drawn.session.click(at, sneaking);
-            // A committed click ends the preview: the box on screen is the finished one until
-            // the crosshair targets the next A (the client tick below re-arms it).
-            drawn.session.preview(None);
-            reply
-        };
+        // Only the pure call runs under the lock; the action bar below is game work. The
+        // client mirror recorded by `apply_click` is what a single-player process then
+        // submits from `submit_custom_geometry`.
+        let outcome = lock(&self.state).apply_click(player.uuid(), &dimension, at, sneaking);
         let _ = player.action_bar(host, Text::literal(readout(&outcome)));
         Some(InteractionResult::SuccessServer)
     }
@@ -399,5 +408,49 @@ mod tests {
         for slot in [36, 37, 38, 39, 41, 42] {
             assert!(!is_held_slot(slot, Some(3)), "slot {slot} is not a hand");
         }
+    }
+
+    #[test]
+    fn a_click_in_another_dimension_starts_both_sessions_clean() {
+        // The dimreset e2e scenario at unit level: only the End A is
+        // committed, then (no clear) a click in the Nether. A stale
+        // session would complete a 289.8-block End A -> NA measurement
+        // on whichever half was not reset.
+        let mut state = State::default();
+        let end_a = Point::new(100, 64, 100);
+        assert_eq!(
+            state.apply_click(7, "minecraft:the_end", end_a, false),
+            Outcome::Started { at: end_a }
+        );
+        let na = Point::new(-100, 1, -100);
+        assert_eq!(
+            state.apply_click(7, "minecraft:the_nether", na, false),
+            Outcome::Started { at: na },
+            "the server session must start clean in the new dimension"
+        );
+        // The client half must agree: aiming at NB previews the fresh
+        // NA -> NB box (centre [-102.0, 2.5, -102.0], lengths [6, 3, 6],
+        // CYAN seed), not the stale End A -> NA box and not nothing.
+        let nb = Point::new(-105, 3, -105);
+        state
+            .client
+            .get_mut(&7)
+            .expect("the NA click records a client session")
+            .session
+            .preview(Some(nb));
+        let boxes = state.client[&7].session.draw_boxes();
+        assert_eq!(boxes.len(), 1, "boxes: {boxes:?}");
+        assert_eq!(boxes[0].centre, [-102.0, 2.5, -102.0], "boxes: {boxes:?}");
+        assert_eq!(boxes[0].lengths, [6, 3, 6], "boxes: {boxes:?}");
+        assert_eq!(boxes[0].seed(), 0x8071_4ebd_0770_3359, "boxes: {boxes:?}");
+        let finished = state.apply_click(7, "minecraft:the_nether", nb, false);
+        assert_eq!(
+            readout(&finished),
+            "Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)"
+        );
+        let boxes = state.client[&7].session.draw_boxes();
+        assert_eq!(boxes.len(), 1, "boxes: {boxes:?}");
+        assert_eq!(boxes[0].centre, [-102.0, 2.5, -102.0], "boxes: {boxes:?}");
+        assert_eq!(boxes[0].seed(), 0x8071_4ebd_0770_3359, "boxes: {boxes:?}");
     }
 }
