@@ -3293,25 +3293,2092 @@ click, and stays gone after the fresh End point-A click."
 
 Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
 
+## Slice — unfinished preview does not draw in a different dimension (evidence-only, 2026-12-11, SDK 11cd443)
+
+Proves the dimbox slice's `## Next slice` gap in game: an *unfinished*
+preview (point A pending) does not draw in a different dimension.
+**No `src/` or package byte changed**: `measurements.hmod` **0.2.7**,
+**35,767 B**, sha256
+`e7041d0ea2541b368a5cc852f1fcd47200398cb600c0537f104152dea11a8581`
+(recomputed on disk before and after; two local package builds
+reproduce it byte-identically). Only `tools/e2e.sh` (the dimpreview leg,
+not packaged) changed. Version stays 0.2.7.
+
+**Gate surface (from the dimbox fix, re-confirmed in code).**
+`player_tick_post` on the client feeds `host.crosshair_target()` into
+`Session::preview` every tick (`src/lib.rs:198-204`) in whatever
+dimension the client is in, so the End aim below really does feed the
+End stone at NB's coordinates into the pending preview;
+`submit_custom_geometry` then returns before drawing unless
+`draws_in(own, host.dimension())` (`src/lib.rs:281-283`, filter at
+:62-63). The session is kept; only the draw is gated.
+
+**Stale derivation (stated before playing).** The same-run Nether
+preview control (only NA committed, aiming at NB without clicking) is
+the identical CYAN box (centre [−102.0, 2.5, −102.0], lengths [6,3,6],
+seed `0x80714ebd07703359`) the dimreset leg measured at cyan 1105 and
+the nether leg at 1304 — expectation **cyan ≥ 40** for the control. In
+the End, aiming at a stone at NB's exact coordinates from the same
+stand shape, an unchecked stale preview would draw that identical
+geometry (`ThroughWalls`) — **cyan ≥ 40** by the campaign threshold;
+the fixed port must read cyan **0** (every saturated family < 40).
+Both numbers are stated in the harness log line before the captures.
+
+**Harness.** First leg under `CONFIGURED=2`, immediately after the
+offscreen point-A click: enter the Nether (dimension asserted from
+`ctl state` at entry, at the read-backs and before the NA click),
+build the nether/dimreset sealed arena, click NA **only** (bar fresh
+`Point A: -100 1 -100`, stale 289.8 absent by name), aim NB without
+clicking from the proven stand (control frame; bar still only
+`Point A: -100 1 -100`). Then — **no click, no clear** — teleport to
+the End at the dimbox coords (−102.5,3,−94.5, dimension asserted
+`minecraft:the_end`), build a small End platform (fill stone at y=0)
+carrying a stone at NB's coords (−105,3,−105) and the proven stand
+stone, read all three back as stone with the dimension asserted, aim
+at the End NB stone **without clicking** from the stand stone
+(`looking-at` pos `[-105,3,-105]` asserted from the single capture's
+`.block.pos`, dimension asserted `minecraft:the_end` in the frame's
+`ctl state`), and screenshot. Then click the End stone: bar must read
+fresh `Point A: -105 3 -105`. Afterwards the fresh End A is
+sneak-cleared (`Measurement cleared` asserted), point A (100,64,100)
+is restarted in the End arena and the End platform removed,
+restoring exactly the only-End-A state the dimension-reset leg
+(second) expects. Both captures carry the bounded pose retry
+(re-aim + short wait, ≤6 captures, final frame asserted with unchanged
+thresholds): the End aim needed five retries in both legs (brown
+664…1094 in the counted band from the held tape's bob pose; the final
+frames settled at brown=0). PNG variables are `DIMPREVIEW_*`
+(never another leg's names — the faraway collision lesson); the
+copied frames recount exactly the logged counts (1089/0 default,
+0/0 selftest).
+
+| Leg | Command | Result | Parsed frames |
+|---|---|---|---|
+| default | `CONFIGURED=2 launcher-game.sh run measurements` | `PASS` + `EXIT:0` | preview control (Nether, aim NB, no click): cyan **1089**, every other saturated family 0 (brown 0); End aim (dimension `minecraft:the_end` asserted, stone at NB's coords read back, crosshair on it, no click): cyan **0**, every other saturated family 0; bars: NA fresh `Point A: -100 1 -100` (stale `Distance: 289.8 …` absent), aim only-A, End click fresh `Point A: -105 3 -105`, restore `Measurement cleared` then `Point A: 100 64 100` |
+| inverted | `SELFTEST=1 CONFIGURED=2 …` | `FAIL` + `EXIT:1` | preview control cyan **0**; End aim cyan **0**, every other saturated family 0 in both frames (`FAIL: SELFTEST: the dimpreview draw was skipped and no frame carried CYAN …`) |
+
+Vision (all four final PNGs opened with `read`, recounts agree — cyan
+1089 in the control and 0 everywhere else): `box-dimpreview-preview-default.png`
+(385,761 B, sha256 `88a15724…fab54a`) shows the dark sealed Nether
+cavity with thin cyan preview edges running back from the crosshair
+on NB's stone and a cyan `6` label, the tape in hand; `box-dimpreview-stale-default.png`
+(778,883 B, `e883fc43…484e0d8d`) shows the End platform in the void
+with the single stone at NB's coords centre-screen, crosshair on it,
+chat naming the −105 setblock and the −102.5/−104.5 teleports — and
+**no box at all**; both selftest frames (382,958 B / 788,210 B) are
+the same scenes/cameras with neither box. The same default run
+re-proves every prior leg green in one run: dimreset (preview cyan
+1339, finished cyan 1147), dimbox (pre-click/after-click cyan 0/0),
+nether (cyan 1212/1201), allnegative (red 1752/1804), negfaraway
+(purple 2550/4059), faraway (purple 3251/3627), build-ceiling (green
+3251/5372), world-minimum (lime 1784/2574), negative-Y (cyan
+1675/3703), negative-quadrant (lime 2239/3984), mixed-sign (green
+3358/4426), reversed (green 2990/4120), diagonal (green 3575/3890),
+vertical (magenta 2009/2339), retarget+starthide+skyhide (pink 2987 →
+start/sky 0 → green 2070, bar `Point A`), finished+preview
+(light_blue 1957 + pink 5540), two-box (light_blue 2633 + green 1338),
+preview pink 5166, near light_blue 2968, far-width mid 608 at 44.6
+blocks vs far 1374 at 52.2 blocks (> 1.5×), and the carried recipe
+crafted (3 gray wool / 1 iron ingot / 2 yellow wool consumed, grid
+empty). Logs and frames: `../_shared/evidence/measurements/dimpreview/`
+(`e2e-dimpreview-default.log`, `e2e-dimpreview-selftest.log`,
+`sdk-*.log`, both dimpreview PNG pairs).
+
+**Ladder (pin `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`, via
+`build-slot.sh`):** `cargo +1.99.1 test --locked --offline` **48
+passed**; clippy `-D warnings` exit 0; `cargo fmt --check` (both
+sources) exit 0; `cargo horizon-mod check` exit 0 (198 items, made
+for 11cd443, native + wasm32 legs); `check measurements.hmod` exit 0
+(0.2.7, sha above); `fits … --build 11cd443…` exit 0 (`11cd443 made
+for`); two package builds, the built sha matching the file on disk.
+`BUILD_LOCAL` was unset for test/clippy/fmt and both e2e legs
+(forwarded); it was set scoped to the package `build`/`check`/`fits`
+steps only (local slot paths in `sdk-check.log`), with
+`HORIZON_SDK_BASE=ports/_shared/sdk/11cd443/channel`. The
+pre-existing empty `repin-11cd443/e2e-recipe-selftest.log` was
+regenerated genuinely this slice (`RECIPE_SELFTEST=1` → `FAIL` +
+`EXIT:1`, correct layout crafted `tape_measure x1`, invoked from the
+port dir as `bash tools/e2e.sh` with the launcher env exported through
+a slot lease; a first regen attempt with a wrong relative slot path
+exited 127 without launching the game and was corrected).
+
+Gates: `check-slice.py measurements --strict` exit 0;
+`check-e2e-logs.py measurements --strict` exit 0 (logs=63, ok=63).
+
+### Coverage
+
+| Family | Status |
+|---|---|
+| Dimension-change session reset (server + client mirror) | `tested` — dimreset slice (0.2.6) |
+| Finished box drawn only in its own dimension — between teleport and first click | `tested` — dimbox slice (0.2.7) |
+| Unfinished preview drawn only in its own dimension — between teleport and first click | `tested` — this slice (evidence-only, 0.2.7 unchanged): Nether preview control cyan 1089 with only NA committed, End aim cyan **0** at the same coords (dimension asserted, End stone at NB's coords read back, crosshair on it, no click), then a fresh `Point A: -105 3 -105` on click; `SELFTEST=1` every frame 0. Unit coverage: `a_finished_box_draws_only_in_its_own_dimension` gates the same `draws_in` filter the preview passes through |
+
+No changelog entry: the package is unchanged (evidence-only slice; see the
+2026-11-21 ruling in `AGENTS.md`). Version stays 0.2.7.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
 ## Next slice
 
-The finished-box half of the cross-dimension draw is gated, but the
-*unfinished* half has no in-game proof: `draws_in` gates the whole
-client session (preview included), yet every preview frame so far was
-taken in the dimension its point A was clicked in. In-game assertion
-(evidence-only slice; no `src/` change expected): under
-`CONFIGURED=2`, in the dimreset Nether arena click NA only (bar `Point
-A: -100 1 -100`), aim NB without clicking (preview control: cyan ≥ 40,
-the dimreset run measured 1105); then, **without clicking or clearing
-again**, teleport to the End at the same coordinates (−102.5,3,−94.5,
-dimension asserted `minecraft:the_end`), place/confirm a stone block
-in the End at NB's coordinates (−105,3,−105) read back as stone, aim
-at it without clicking: cyan must be 0 (every saturated family < 40)
-while the stale preview would draw ≥ 40 there; then click that End
-block — bar must read fresh `Point A: -105 3 -105`. `SELFTEST=1` every
+The preview gate is proven in the outbound direction (Nether preview →
+End aim reads cyan 0), but not that the gate is draw-only: whether the
+pending preview **returns** when the player teleports back to its own
+dimension without any click in between has no in-game proof. Assertion
+(evidence-only slice; no `src/` change expected): under `CONFIGURED=2`,
+extend the dimpreview leg — click NA only in the Nether, aim NB
+(preview control cyan ≥ 40), teleport to the End and aim at the End
+stone at NB's coords (cyan 0, as this slice proves), then teleport
+**back** to the Nether preview stand (−104.5,2,−100.5) with the
+dimension asserted `minecraft:the_nether`, aim NB again **without
+clicking** (`looking-at` pos `[-105,3,-105]`, bar still only
+`Point A: -100 1 -100`): cyan must be ≥ 40 again (the session was kept,
+only the draw was gated); then click NB in the Nether (`Distance: 7.3
+blocks (X: 5, Y: 2, Z: 5)`) so the leg still restores the state the
+dimreset leg expects. `SELFTEST=1` every frame 0 (`FAIL`/`EXIT:1`).
+Logic tier. (Separately, the manifest description still says the
+original "reports as text instead", superseded in 0.2.3 — left for
+the publishing slice, as every slice since has recorded.)
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+## Slice — preview return trip: the cross-dimension gate is draw-only (evidence-only, 2026-12-12, SDK 11cd443)
+
+Proves the dimpreview slice's `## Next slice` gap in game: an
+*unfinished* preview that is gated out in another dimension **returns**
+when the player teleports back to its own dimension with no click or
+clear in between — the session is kept, only the draw is gated.
+**No `src/` or package byte changed**: `measurements.hmod` **0.2.7**,
+**35,767 B**, sha256
+`e7041d0ea2541b368a5cc852f1fcd47200398cb600c0537f104152dea11a8581`
+(recomputed on disk before and after; two local package builds
+reproduce it byte-identically). Only `tools/e2e.sh` (the dimpreview
+leg now includes the return frame, not packaged) changed. Version
+stays 0.2.7.
+
+**Gate surface (re-confirmed in code).** `player_tick_post` on the
+client feeds `host.crosshair_target()` into `Session::preview` every
+tick (`src/lib.rs:198-203`) in whatever dimension the client is in;
+`submit_custom_geometry` returns before drawing unless
+`draws_in(own, host.dimension())` (`src/lib.rs:281`, filter at :62-63).
+Nothing in the teleport path clears the client or server session —
+only a click in another dimension retags both (`State::apply_click`,
+the 0.2.6 fix) — so this slice's leg contains no click between the
+Nether preview, the End aim and the Nether return aim by design.
+
+**Expected counts (stated before playing).** The CYAN box is centre
+[−102.0, 2.5, −102.0], lengths [6,3,6], seed `0x80714ebd07703359`
+(the dimreset/nether/dimpreview legs' box). Preview control: cyan
+**≥ 40** (measured 1089 in the dimpreview slice; 1105/1304 in the
+dimreset/nether legs). End aim at the same coords: cyan **0** if
+gated, ≥ 40 of the identical `ThroughWalls` geometry if the stale
+preview drew. Return aim from the identical stand: cyan **≥ 40**
+again, comparable to the same-run control, if the session was kept;
+0 if the round trip dropped it (a defect — stop, TDD fix, bump).
+For the return action bar: the brief's literal expectation is the
+still-only `Point A: -100 1 -100`, but the 60-tick action-bar overlay
+(the hide slice's measured trap) has normally expired after the End
+sojourn, so the harness asserts the bar is that string **or empty** —
+never a `Distance:` (something committed) and never a fresh point
+(the session restarted) — and the NB click below is the exact bar
+proof (`Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`, not a fresh
+`Point A`). The return bar did read empty in every run (attempts
+1–3); that expiry is recorded here rather than softened silently.
+
+**Harness.** The dimpreview leg (first `CONFIGURED=2` leg) gained the
+return: after the End aim screenshot (pose retries unchanged), teleport
+**back** to the Nether preview stand (−104.5,2,−100.5) with the
+dimension asserted `minecraft:the_nether`, restore the proven stand
+stone, aim NB **without clicking** (`looking-at` pos `[-105,3,-105]`
+asserted, dimension asserted in the frame's `ctl state`), read the bar
+as above, screenshot (`DIMPREVIEW_RETURN_PNG`, bounded pose retry),
+remove the stand stone, then click NB from the proven 1.5-south stand
+and assert `Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`. Afterwards the
+finished box is sneak-cleared clicking NA (`Measurement cleared`
+asserted), point A (100,64,100) is restarted in the End
+(`Point A: 100 64 100` asserted) and the End platform is removed —
+exactly the only-End-A state the dimension-reset leg (second) expects,
+where the prior restore sneak-cleared a fresh End A at NB's coords
+instead. Both new-leg captures carry the bounded pose retry (End aim
+needed four retries in the green run, brown 455…1094 → final 0;
+thresholds unchanged).
+
+**Two downstream transient attempts** (logs kept in
+`var/migration/returntrip-attempt{1,2}/`; the dimpreview counts were
+correct in both — 1118/0/2273 and 1020/0/1938 with `Distance: 7.3`
+on the NB click): attempt 1 died at the negfaraway leg (`cannot click
+block NA (negfaraway leg, first point)`, the `ctl interact` refused
+after its teleport), attempt 2 at the allnegative leg (YA commit read
+an empty bar). Neither is in this leg; no assertion was changed for
+them. Attempt 3 ran the same harness green end to end.
+
+| Leg | Command | Result | Parsed frames |
+|---|---|---|---|
+| default | `CONFIGURED=2 launcher-game.sh run measurements` | `PASS` + `EXIT:0` (attempt 3) | preview control (Nether, aim NB, no click): cyan **1052**, every other saturated family 0; End aim (dimension `minecraft:the_end` asserted, stone at NB's coords read back, crosshair on it, no click): cyan **0**, every other saturated family 0; return (dimension `minecraft:the_nether` asserted, aim NB, **no click since the control**, bar empty from the 60-tick expiry): cyan **2259** (≥ 40, comparable to the control), every other saturated family 0; NB click then reads `Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`; restore bars `Measurement cleared` → `Point A: 100 64 100` |
+| inverted | `SELFTEST=1 CONFIGURED=2 launcher-game.sh run measurements` | `FAIL` + `EXIT:1` | preview control cyan **0**; End aim cyan **0**; return cyan **0**, every other saturated family 0 in all three frames (`FAIL: SELFTEST: the dimpreview draw was skipped and no frame carried CYAN …`) |
+
+Vision (all six final PNGs opened with `read`, recounts with
+`count-colours.py` reproduce the log counts exactly):
+`box-dimpreview-preview-default.png` (386,373 B, sha256
+`360cfc82…f68`) shows the dark sealed Nether cavity with thin cyan
+preview edges running back from the crosshair on NB's stone and a
+cyan `6` label; `box-dimpreview-stale-default.png` (796,470 B,
+`dc029da6…d5a96bf8`) shows the End platform in the void, the single
+stone at NB's coords centre-screen with the crosshair on it, and
+**no box at all**; `box-dimpreview-return-default.png` (399,229 B,
+`b47c4b13…494`) is the same Nether cavity/stand as the control with
+the cyan preview edges and `6` label **back**, crosshair on NB, chat
+naming the −104.5,2,−100.5 return teleports. All three selftest
+frames (384,338 B / 931,057 B / 379,649 B) are the same scenes and
+cameras with neither box. The same default run re-proves every prior
+leg green in one run: dimreset (preview cyan 1012, finished cyan
+1047), dimbox (pre-click/after-click cyan 0/0), nether (cyan
+1266/1219), allnegative (red 1719/1789), negfaraway (purple
+2231/3627), faraway (purple 3251/3627), build-ceiling (green
+3251/5372), world-minimum (lime 1789/5955), negative-Y (cyan
+1730/3578), negative-quadrant (lime 2239/3627), mixed-sign (green
+3358/3930), reversed (green 2990/4120), diagonal (green 3611/3890),
+vertical (magenta 2009/2339), retarget+starthide+skyhide (pink 2835 →
+start/sky 0 → green 2070, bar `Point A`), finished+preview
+(light_blue 1957 + pink 5540), two-box (light_blue 2633 + green
+1338), preview pink 5180, near light_blue 2968, far-width mid 491 at
+44.2 blocks vs far 1374 at 52.2 blocks (> 1.5×), and the carried
+recipe crafted (3 gray wool / 1 iron ingot / 2 yellow wool consumed,
+grid empty). Logs and frames:
+`../_shared/evidence/measurements/returntrip/`
+(`e2e-returntrip-default.log`, `e2e-returntrip-selftest.log`,
+`sdk-*.log`, all three dimpreview PNG triples).
+
+**Ladder (pin `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`, via
+`build-slot.sh`):** `cargo +1.99.1 test --locked --offline` **48
+passed**; clippy `-D warnings` exit 0; `cargo fmt --check` (both
+sources) exit 0; `cargo horizon-mod check` exit 0 (198 items, made
+for 11cd443, native + wasm32 legs); `check measurements.hmod` exit 0
+(0.2.7, sha above); `fits … --build 11cd443…` exit 0 (`11cd443 made
+for`); two package builds, the built sha matching the file on disk.
+`BUILD_LOCAL` was unset for test/clippy/fmt and both e2e legs
+(forwarded); it was set scoped to the package `build`/`check`/`fits`
+steps only (local slot paths in `sdk-check.log`/`sdk-fits.log`), with
+`HORIZON_SDK_BASE=ports/_shared/sdk/11cd443/channel`. The
+pre-existing empty `repin-11cd443/e2e-recipe-selftest.log` was
+regenerated genuinely this slice (`RECIPE_SELFTEST=1` → `FAIL` +
+`EXIT:1`, correct layout crafted `tape_measure x1`, invoked from the
+port dir as `bash tools/e2e.sh` with the launcher env exported through
+a slot lease).
+
+Gates: `check-slice.py measurements --strict` exit 0;
+`check-e2e-logs.py measurements --strict` exit 0 (logs=65, ok=65).
+
+### Coverage
+
+| Family | Status |
+|---|---|
+| Dimension-change session reset (server + client mirror) | `tested` — dimreset slice (0.2.6) |
+| Finished box drawn only in its own dimension — between teleport and first click | `tested` — dimbox slice (0.2.7) |
+| Unfinished preview drawn only in its own dimension — between teleport and first click | `tested` — dimpreview slice (evidence-only, 0.2.7) |
+| Unfinished preview **returns** on teleport back to its own dimension (gate is draw-only) | `tested` — this slice (evidence-only, 0.2.7 unchanged): Nether preview control cyan 1052 with only NA committed → End aim cyan **0** at the same coords (no click) → back in the Nether (dimension asserted, aim NB, still no click, bar empty from the 60-tick expiry, never Distance/fresh) cyan **2259** again → NB click reads `Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`; `SELFTEST=1` every frame 0. Unit coverage: `a_finished_box_draws_only_in_its_own_dimension` gates the same `draws_in` filter the preview passes through |
+
+No changelog entry: the package is unchanged (evidence-only slice; see the
+2026-11-21 ruling in `AGENTS.md`). Version stays 0.2.7.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+## Slice — finished box returns on teleport back: the gate is draw-only for finished boxes too (evidence-only, 2026-12-12, SDK 11cd443)
+
+Proves the returntrip slice's `## Next slice` gap in game: a *finished*
+box that is gated out in another dimension **returns** when the player
+teleports back to its own dimension with no click or clear in between
+— the session is kept, only the draw is gated, for finished boxes
+exactly as for the unfinished preview. **No `src/` or package byte
+changed**: `measurements.hmod` **0.2.7**, **35,767 B**, sha256
+`e7041d0ea2541b368a5cc852f1fcd47200398cb600c0537f104152dea11a8581`
+(recomputed on disk before and after; two local package builds
+reproduce it byte-identically). Only `tools/e2e.sh` (the dimbox
+sub-leg inside the dimreset leg, not packaged) changed. Version
+stays 0.2.7.
+
+**Gate surface (re-confirmed in code).** `submit_custom_geometry`
+returns before drawing unless `draws_in(own, host.dimension())`
+(`src/lib.rs:281`, filter at :62-63); nothing in the teleport path
+clears the client or server session — only a click in another
+dimension retags both (`State::apply_click`, the 0.2.6 fix) — so this
+slice's leg contains no click between the finish, the End aim and
+the Nether return aim by design.
+
+**Expected counts (stated before playing).** The CYAN box is centre
+[−102.0, 2.5, −102.0], lengths [6,3,6], seed `0x80714ebd07703359`
+(the dimreset/nether/dimbox legs' box). Finished control: the
+same-run dimreset finished frame from the identical stand
+(−102.5,3,−94.5 aimed at the centre), asserted cyan **≥ 40** below
+(measured 1047–1177 in prior runs). End aim at the same coords before
+any click (dimbox's proven frame): cyan **0** if gated, ≥ 40 of the
+identical `ThroughWalls` geometry if the stale box drew. Return aim
+from the identical stand, still no click since the finish: cyan
+**≥ 40** again, comparable to the same-run control, if the session
+was kept; 0 if the round trip dropped it (a defect — stop, TDD fix,
+bump). For the return action bar: the finish `Distance: 7.3 blocks
+(X: 5, Y: 2, Z: 5)` or empty (the 60-tick overlay has normally
+expired after the End sojourn) — never a fresh `Point A`, which
+would mean the session restarted in between. The return bar did
+read empty in the green run; that expiry is recorded here rather
+than softened silently.
+
+**Harness.** The dimbox sub-leg (inside the dimreset leg, second
+`CONFIGURED=2` leg) gained the return between its End pre-click frame
+and its End A click: after the End screenshot (one pose retry,
+brown 1076 → final 0), teleport **back** to the Nether finished stand
+(−102.5,3,−94.5) with the dimension asserted `minecraft:the_nether`,
+aim the camera at the centre [−102.0, 2.5, −102.0] **without
+clicking**, read the bar as above, screenshot (`DIMBOX_RETURN_PNG`,
+bounded pose retry; none needed in the green run). Only then does
+the dimbox End A click proceed (fresh `Point A: 100 64 100` asserted,
+after-frame cyan 0) and the restore run exactly as before. The
+return frame is parsed and asserted in both the default branch
+(cyan ≥ 40, every other saturated family < 40) and the dimreset
+leg's SELFTEST branch (cyan < 40).
+
+**SELFTEST reachability (one harness guard).** A full `SELFTEST=1`
+run exits at the dimpreview leg (first), so the dimreset leg's
+SELFTEST branch — where this slice's return assertion lives — was
+unreachable. `MEASUREMENTS_SKIP_DIMPREVIEW=1` (default off) skips
+the dimpreview leg; the only-End-A state it restores is exactly the
+offscreen leg's, so the dimreset leg runs unaffected, and the
+selftest run below reaches the dimbox branch genuinely (every frame
+0, `FAIL`/`EXIT:1`). Default runs are unchanged.
+
+| Leg | Command | Result | Parsed frames |
+|---|---|---|---|
+| default | `CONFIGURED=2 launcher-game.sh run measurements` | `PASS` + `EXIT:0` | dimreset finished control (clicked NB): cyan **1177**, every other saturated family 0; dimbox End pre-click (dimension `minecraft:the_end` asserted, **no click yet**): cyan **0**; dimbox return (dimension `minecraft:the_nether` asserted, same stand/aim, **no click since the finish**, bar empty from the 60-tick expiry): cyan **3141** (≥ 40 against the 1177 control), every other saturated family 0; then the End A click reads fresh `Point A: 100 64 100` and the after frame is cyan **0** again |
+| inverted | `MEASUREMENTS_SKIP_DIMPREVIEW=1 SELFTEST=1 CONFIGURED=2 launcher-game.sh run measurements` | `FAIL` + `EXIT:1` | dimreset preview/finished cyan **0**/**0**; dimbox pre-click cyan **0**, return cyan **0**, after-click cyan **0**, every other saturated family < 40 in all five frames (`FAIL: SELFTEST: the dimreset draw was skipped and no frame carried CYAN …`) |
+
+Vision (all eight PNGs opened with `read`, recounts with
+`count-colours.py` reproduce the log counts exactly):
+`box-dimreset-finished-default.png` (456,583 B, sha256
+`2428e5eb…3330`) and `box-dimbox-return-default.png` (483,647 B,
+`b63d6835…00c5`) both show the sealed Nether cavity with the thin
+cyan AABB and its `6` labels around the crosshair at the centre —
+the return frame is the finished box **back**, chat naming the
+repeated −102.5,3,−94.5 teleports (round trip included);
+`box-dimbox-stale-default.png` (1,196,131 B, `30f91437…cd37`) and
+`box-dimbox-after-default.png` (1,184,465 B, `8ca5fc06…580eb8`)
+show the dark End void at the same coords with **no box at all**
+(the after frame's chat names the 100.5,64,101.5 End A click stand).
+All four selftest frames (455,666 B / 1,169,660 B / 483,272 B /
+1,197,594 B) are the same scenes/cameras with neither box. The same
+default run re-proves every prior leg green in one run: dimpreview/
+returntrip (preview cyan 1023 → End 0 → return 1803, NB click
+`Distance: 7.3`), dimreset (preview cyan 1006), nether (cyan
+1147/1193), allnegative (red 1668/1654), negfaraway (purple
+2199/3982), faraway (purple 3251/3627), build-ceiling (green
+3251/5372), world-minimum (lime 1765/2792), negative-Y (cyan
+1676/3008), negative-quadrant (lime 2239/3627), mixed-sign (green
+3358/4120), reversed (green 2990/4120), diagonal (green 3575/3890),
+vertical (magenta preview/finished 2009/2339), retarget+start/sky
+hide (pink 2684 → 0 → 0 → green 2070), finished+preview (light_blue
+1957 + pink 5540), two-box (light_blue 2633 + green 1338), preview
+pink 3476, near light_blue 2968, far-width mid 490 at 44.3 blocks
+vs far 1375 at 52.2 blocks (> 1.5×), and the carried recipe crafted
+(3 gray wool / 1 iron ingot / 2 yellow wool consumed, grid empty).
+Logs and frames: `../_shared/evidence/measurements/finishedreturn/`
+(`e2e-finishedreturn-{default,selftest}.log`, `sdk-*.log`, both
+dimbox PNG quadruples including the dimreset finished control pair).
+
+**Ladder (pin `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`, via
+`build-slot.sh`):** `cargo +1.99.1 test --locked --offline` **48
+passed**; clippy `-D warnings` exit 0; `cargo fmt --check` (both
+sources) exit 0; `cargo horizon-mod check` exit 0 (198 items, made
+for 11cd443, native + wasm32 legs); `check measurements.hmod` exit 0
+(0.2.7, sha above); `fits … --build 11cd443…` exit 0 (`11cd443 made
+for`); two package builds, the built sha matching the file on disk.
+`BUILD_LOCAL` was unset for test/clippy/fmt and both e2e legs
+(forwarded); it was set scoped to the package `build`/`check`/`fits`
+steps only (local slot paths in `sdk-check.log`/`sdk-fits.log`), with
+`HORIZON_SDK_BASE=ports/_shared/sdk/11cd443/channel`. The
+pre-existing empty `repin-11cd443/e2e-recipe-selftest.log` was
+regenerated genuinely this slice (`RECIPE_SELFTEST=1` → `FAIL` +
+`EXIT:1`, correct layout crafted `tape_measure x1`, invoked from the
+port dir as `bash tools/e2e.sh` with the launcher env exported
+through a slot lease).
+
+Gates: `check-slice.py measurements --strict` exit 0;
+`check-e2e-logs.py measurements --strict` exit 0 (logs=67, ok=67).
+
+### Coverage
+
+| Family | Status |
+|---|---|
+| Dimension-change session reset (server + client mirror) | `tested` — dimreset slice (0.2.6) |
+| Finished box drawn only in its own dimension — between teleport and first click | `tested` — dimbox slice (0.2.7) |
+| Unfinished preview drawn only in its own dimension — between teleport and first click | `tested` — dimpreview slice (evidence-only, 0.2.7) |
+| Unfinished preview **returns** on teleport back to its own dimension (gate is draw-only) | `tested` — returntrip slice (evidence-only, 0.2.7) |
+| Finished box **returns** on teleport back to its own dimension (gate is draw-only for finished boxes) | `tested` — this slice (evidence-only, 0.2.7 unchanged): dimreset finished control cyan 1177 → End pre-click cyan **0** at the same coords (no click) → back in the Nether (dimension asserted, same stand/aim, still no click, bar empty from the 60-tick expiry, never a fresh point) cyan **3141** again → End A click then reads fresh `Point A: 100 64 100`, after frame cyan **0**; `SELFTEST=1` every frame 0 (`FAIL`/`EXIT:1`, reached via `MEASUREMENTS_SKIP_DIMPREVIEW=1`). Unit coverage: `a_finished_box_draws_only_in_its_own_dimension` gates the same `draws_in` filter the return passes through |
+
+No changelog entry: the package is unchanged (evidence-only slice; see the
+2026-11-21 ruling in `AGENTS.md`). Version stays 0.2.7.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+## Slice — finished box does not return after the intervening End click: the counterfactual twin (evidence-only, 2026-12-12, SDK 11cd443)
+
+Proves the finishedreturn slice's `## Next slice` gap in game: the
+twin of its no-click return. After the dimbox End A click (the
+0.2.6 click-time reset retags the mirror and clears the finished
+Nether box), teleporting **back** to the identical Nether finished
+stand and aiming **without clicking** reads cyan **exactly 0** —
+there is nothing left to return. **No `src/` or package byte
+changed**: `measurements.hmod` **0.2.7**, **35,767 B**, sha256
+`e7041d0ea2541b368a5cc852f1fcd47200398cb600c0537f104152dea11a8581`
+(recomputed on disk before and after; two local package builds
+reproduce it byte-identically). Only `tools/e2e.sh` (the dimbox
+sub-leg inside the dimreset leg, not packaged) changed. Version
+stays 0.2.7.
+
+**Expected counts (stated before playing, in the harness echo and
+comments).** Finished control: the same-run dimreset finished frame
+from the identical stand (−102.5,3,−94.5 aimed at the centre
+[−102.0, 2.5, −102.0]), asserted cyan **≥ 40** (measured 1177 in the
+final run; 1040–1177 across this slice's attempts). No-click return
+(the finishedreturn twin, same run, before the End click): cyan
+**≥ 40** comparable to the control — 2730 in the final run, and
+finishedreturn's measured **3141** from this identical stand/aim.
+Post-click twin return (after the End A click + after-frame, same
+stand/aim, **no click on the return aim**): cyan **exactly 0**,
+every other saturated family 0 too — a redraw here is a defect
+(post-click return drawing again: TDD fix + bump). Post-click
+return bar: the End `Point A: 100 64 100` or empty (60-tick expiry),
+never the finish `Distance: 7.3 …`; it read empty in the final run.
+
+**Harness.** The dimbox sub-leg gained the twin after its after-click
+frame: teleport back to the Nether finished stand (−102.5,3,−94.5)
+with the dimension asserted `minecraft:the_nether`, aim at the
+centre [−102.0, 2.5, −102.0] without clicking (bar read as above),
+screenshot `DIMBOX_TWIN_PNG` (bounded pose retry; none needed in the
+final run), then restore exactly as dimbox did before (NA/NB removed
+in the Nether with no tape click there). The twin frame is parsed
+and asserted in both branches: the default branch requires cyan
+exactly 0 (named defect message), the SELFTEST branch requires
+every frame < 40. One unrelated harness hardening, measured this
+slice: the mixed-sign **finished** frame had no pose retry and took
+brown=1081 in a single capture (attempt 2, `var/migration/finishedtwin-attempt2/`);
+it gained the preview's own bounded retry (re-aim + recapture, ≤6;
+final frame asserted with unchanged thresholds).
+
+| Leg | Command | Result | Parsed frames |
+|---|---|---|---|
+| default | `CONFIGURED=2 launcher-game.sh run measurements` | `PASS` + `EXIT:0` | dimreset finished control (clicked NB): cyan **1177**, every other saturated family 0; dimbox End pre-click (dimension `minecraft:the_end` asserted, no click yet): cyan **0**; dimbox no-click return (dimension `minecraft:the_nether` asserted, same stand/aim, no click since the finish, bar empty): cyan **2730** (≥ 40 against the 1177 control; finishedreturn measured 3141 from the identical stand); End A click then reads fresh `Point A: 100 64 100`, after frame cyan **0**; **post-click twin return** (dimension `minecraft:the_nether` asserted, identical stand/aim, no click on the return, bar empty): cyan **0 exactly**, every other saturated family 0 |
+| inverted | `MEASUREMENTS_SKIP_DIMPREVIEW=1 SELFTEST=1 CONFIGURED=2 launcher-game.sh run measurements` | `FAIL` + `EXIT:1` | dimreset preview/finished cyan **0**/**0**; dimbox pre-click cyan **0**, no-click return cyan **0**, after-click cyan **0**, post-click twin cyan **0**, every other saturated family < 40 in all six frames (`FAIL: SELFTEST: the dimreset draw was skipped and no frame carried CYAN …`) |
+
+Vision (read with `read`; parsed counts agree on every frame read):
+the twin default frame (`box-dimbox-twin-default.png`, 470,418 B,
+sha256 `bfa9fa05…e73f`) shows the sealed Nether cavity with the
+crosshair at the centre and **no box at all**, its chat naming the
+repeated −102.5,3,−94.5 teleports with the 100.5,64,101.5 End click
+stand in between; the no-click return default frame (478,588 B,
+`002cc79e…277`) is the same stand/cavity with the thin cyan AABB and
+its `6`/`3` labels back around the crosshair; the End pre-click
+frame (1,167,788 B, `e9b7efb2…bd1`) shows the dark End void at the
+same coords, no box; the twin selftest frame (474,739 B,
+`2190d0ff…136`) is the same Nether cavity with neither box. The
+same default run re-proves every prior leg green in one run:
+dimpreview/returntrip (preview cyan 1140 → End 0 → return 1657, NB
+click `Distance: 7.3`), dimreset preview (1006), nether (1023/1186),
+allnegative (red 1727/1801), negfaraway (purple 2173/3627),
+faraway (purple 3251/3627), build-ceiling (green 3251/5372),
+world-minimum (lime 1774/2574), negative-Y (cyan 1678/3070),
+negative-quadrant (lime 2239/3627), mixed-sign (green 3358/3851),
+reversed (green 2990/4120), diagonal (green 3575/3890), vertical
+(magenta 2009/2339), retarget+start/sky hide (pink 2691 → 0 → 0 →
+green 2070), finished+preview (light_blue 1957 + pink 5540), two-box
+(light_blue 2633 + green 1338), preview pink 4332, near light_blue
+2968, far-width mid 561 at 44.3 blocks vs far 1305 at 52.1 blocks
+(> 1.5×), and the carried recipe crafted (3/1/2 consumed, grid
+empty). Logs and frames:
+`../_shared/evidence/measurements/finishedtwin/`
+(`e2e-finishedtwin-{default,selftest}.log`, `sdk-*.log`, both dimbox
+PNG sets including the dimreset finished/twin pairs). Discarded
+attempts (each already read twin cyan 0 at the dimbox sub-leg before
+a later unrelated flake) are kept in
+`var/migration/finishedtwin-attempt{1..5}/`: negative-Y brown pose
+(56 after 6 retries), mixed-sign finished brown (1081; retry added,
+above), a PASS whose PNGs the selftest run overwrote, a negfaraway
+click refusal, and a crafting-grid timing flake.
+
+**Ladder (pin `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`, via
+`build-slot.sh`):** `cargo +1.99.1 test --locked --offline` **48
+passed**; clippy `-D warnings` exit 0; `cargo fmt --check` (both
+sources) exit 0; `cargo horizon-mod check` exit 0 (198 items, made
+for 11cd443, native + wasm32 legs); `check measurements.hmod` exit 0
+(0.2.7, sha above); `fits … --build 11cd443…` exit 0 (`11cd443 made
+for`); two package builds, byte-identical to the file on disk.
+`BUILD_LOCAL` was unset for test/clippy/fmt and both e2e legs
+(forwarded); it was set scoped to the package `build`/`check`/`fits`
+steps only, with `HORIZON_SDK_BASE=ports/_shared/sdk/11cd443/channel`.
+The pre-existing empty `repin-11cd443/e2e-recipe-selftest.log` was
+regenerated genuinely this slice (`RECIPE_SELFTEST=1` → `FAIL` +
+`EXIT:1`, correct layout crafted `tape_measure x1`).
+
+Gates: `check-slice.py measurements --strict` exit 0;
+`check-e2e-logs.py measurements --strict` exit 0 (logs=69, ok=69).
+
+### Coverage
+
+| Family | Status |
+|---|---|
+| Dimension-change session reset (server + client mirror) | `tested` — dimreset slice (0.2.6) |
+| Finished box drawn only in its own dimension — between teleport and first click | `tested` — dimbox slice (0.2.7) |
+| Unfinished preview drawn only in its own dimension — between teleport and first click | `tested` — dimpreview slice (evidence-only, 0.2.7) |
+| Unfinished preview **returns** on teleport back to its own dimension (gate is draw-only) | `tested` — returntrip slice (evidence-only, 0.2.7) |
+| Finished box **returns** on teleport back to its own dimension (gate is draw-only for finished boxes) | `tested` — finishedreturn slice (evidence-only, 0.2.7): no-click return cyan 3141 from the identical stand |
+| Finished box does **not** return after an intervening click in another dimension (the click retagged/cleared it) | `tested` — this slice (evidence-only, 0.2.7 unchanged): same-run control cyan 1177 → no-click return cyan 2730 → End A click reads fresh `Point A: 100 64 100`, after frame cyan 0 → post-click return to the identical stand (dimension asserted, no click on the return aim, bar empty) cyan **0 exactly**, every other saturated family 0; contrast finishedreturn's 3141 no-click return from the identical stand; `SELFTEST=1` every frame 0 (`FAIL`/`EXIT:1`, reached via `MEASUREMENTS_SKIP_DIMPREVIEW=1`) |
+
+No changelog entry: the package is unchanged (evidence-only slice; see the
+2026-11-21 ruling in `AGENTS.md`). Version stays 0.2.7.
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+## Next slice
+
+The finished-box dimension story is now complete in both directions
+(draw-gated return with no click, no return after the intervening
+click), but the **unfinished preview's counterfactual twin** is
+unproven: the dimpreview leg proves the preview returns after a
+no-click End sojourn (returntrip), yet nothing proves it stays gone
+once an intervening click in the other dimension has retagged the
+session. Assertion (evidence-only; no `src/` change expected):
+extend the dimpreview leg under `CONFIGURED=2`, after its End aim
+frame (cyan 0) — click the End stone at NB's coords for a fresh
+`Point A: -105 3 -105` in the End, then teleport **back** to the
+Nether preview stand (−104.5,2,−100.5, dimension asserted
+`minecraft:the_nether`), aim at NB (−105,3,−105) **without
+clicking**: cyan must be **0** (the End click retagged the mirror
+and cleared the unfinished Nether preview; contrast returntrip's
+no-click preview return, cyan 1657–2038 from the identical stand) —
+then restore exactly as dimpreview does today (the NB click in the
+Nether is replaced by the restore path that clears/starts fresh;
+state the restore explicitly in the harness). `SELFTEST=1` every
+frame 0 (`FAIL`/`EXIT:1`). Logic tier.
+(Separately, the manifest description still says the original
+"reports as text instead", superseded in 0.2.3 — left for the
+publishing slice, as every slice since has recorded.)
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+## Slice — unfinished preview does not return after the intervening End click: the preview counterfactual twin (evidence-only, 2026-12-12, SDK 11cd443)
+
+Proves the finishedtwin slice's `## Next slice` gap in game: the twin
+of the returntrip slice's no-click preview return. After clicking
+the End stone at NB's coordinates (fresh `Point A: -105 3 -105` in
+the End — the click-time dimension reset retags/clears both halves),
+teleporting back to the identical Nether preview stand
+(-104.5,2,-100.5, dimension asserted `minecraft:the_nether`) and
+aiming at NB **without clicking** reads cyan **exactly 0** — the
+unfinished Nether preview has nothing left to return. **No `src/`
+or package byte changed**: `measurements.hmod` **0.2.7**, **35,767 B**,
+sha256
+`e7041d0ea2541b368a5cc852f1fcd47200398cb600c0537f104152dea11a8581`
+(recomputed on disk before and after; two local package builds
+reproduce it byte-identically). Only `tools/e2e.sh` (the dimpreview
+leg, not packaged) changed. Version stays 0.2.7.
+
+**Expected counts (stated before playing, in the harness echo and
+comments).** Preview control (same run, only NA committed in the
+Nether, aim NB): cyan **≥ 40** — measured 1118 (1105–1304 in prior
+runs). End aim at NB's coords (no click): cyan **0**. No-click
+returntrip return (same stand, no click/clear since the control):
+cyan **≥ 40**, returntrip-slice range **1657–2038** from this
+identical stand — 1645 in this run. **Post-click twin return**
+(after a fresh unfinished NA in the Nether and the intervening End
+click at NB's coords, same stand/aim, **no click on the return
+aim**): cyan **exactly 0**, every other saturated family **0** too
+(brown < 40 pose threshold as in every frame; measured brown=0) —
+a redraw here is a defect, asserted by name
+(`PREVIEW REDREW AFTER THE INTERVENING CLICK`). Bars: NA fresh
+`Point A: -100 1 -100`; preview aim still only that; return aim
+that or empty (60-tick expiry; read empty); NB click
+`Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`; fresh NA again
+`Point A: -100 1 -100`; End click fresh `Point A: -105 3 -105`;
+twin aim `Point A: -105 3 -105` (read) or empty — never a
+`Distance:`.
+
+**Harness.** The dimpreview leg gained the twin in its second
+unfinished cycle, after the returntrip frame and its NB
+`Distance:` click (so the returntrip/no-click proof and its exact
+continuity bar are unchanged in the same run): click NA again in
+the Nether for a fresh unfinished measurement (bar asserted),
+teleport to the End (dimension asserted, End stone at NB's coords
+read back as stone), click it from the proven 1.5-south NB stand
+(fresh `Point A: -105 3 -105` asserted), teleport back to the
+Nether preview stand (-104.5,2,-100.5, dimension asserted), restore
+the stand stone, aim NB without clicking (looking-at
+`[-105,3,-105]` asserted), screenshot `DIMPREVIEW_TWIN_PNG`
+(bounded pose retry; none needed in the green run — first capture
+settled at brown=0), then remove the stand stone. The twin frame
+is parsed and asserted in both branches: default requires cyan
+exactly 0 and every other saturated family exactly 0 (brown < 40),
+SELFTEST requires every frame < 40. Restore is explicit and
+replaces the old finished-box sneak-clear: teleport to the End NB
+stand, sneak-click the End NB stone to pop the fresh End A
+(`Measurement cleared` asserted), restart point A (100,64,100) in
+the End arena (`cli_click`, asserted), remove the End platform —
+exactly the only-End-A state the dimension-reset leg expects. No
+NB click follows the twin frame; the restore path above replaces
+it (stated in the harness echo/comment).
+
+| Leg | Command | Result | Parsed frames |
+|---|---|---|---|
+| default | `CONFIGURED=2 launcher-game.sh run measurements` | `PASS` + `EXIT:0` | preview control (Nether, aim NB, no click): cyan **1118**, every other saturated family 0; End aim (dimension `minecraft:the_end` asserted, stone at NB's coords read back, crosshair on it, no click): cyan **0**; no-click returntrip return (dimension `minecraft:the_nether` asserted, same stand/aim, no click since the control, bar empty): cyan **1645**, every other saturated family 0; NB click `Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`; fresh NA `Point A: -100 1 -100`; End click fresh `Point A: -105 3 -105` (stone read back before it); **post-click twin return** (dimension `minecraft:the_nether` asserted, identical stand, crosshair on NB, **no click on the return aim**, bar `Point A: -105 3 -105`): cyan **0 exactly**, every other saturated family 0, brown 0; restore bars `Measurement cleared` → `Point A: 100 64 100` |
+| inverted | `SELFTEST=1 CONFIGURED=2 launcher-game.sh run measurements` | `FAIL` + `EXIT:1` | preview control cyan **0**; End aim cyan **0**; no-click return cyan **0**; post-click twin cyan **0**, every other saturated family < 40 in all four frames (`FAIL: SELFTEST: the dimpreview draw was skipped and no frame carried CYAN …`) |
+| inverted (guard) | `MEASUREMENTS_SKIP_DIMPREVIEW=1 SELFTEST=1 CONFIGURED=2 launcher-game.sh run measurements` | `FAIL` + `EXIT:1` | dimpreview skipped (precondition identical: only End A (100,64,100) committed, exactly the state the offscreen leg leaves and the dimreset leg expects); dimreset/dimbox frames all cyan 0 (`FAIL: SELFTEST: the dimreset draw was skipped …`) — the finishedtwin guard precedent, reaching the second leg's branch |
+
+Vision (all eight PNGs opened with `read`, recounts with
+`count-colours.py` reproduce the log counts exactly):
+`box-dimpreview-preview-default.png` (386,279 B, sha256
+`d22a73d1…888`) shows the dark sealed Nether cavity with thin cyan
+preview edges and a cyan `6` label around the crosshair on NB;
+`box-dimpreview-stale-default.png` (931,801 B, `6c0ebf2a…a57a`)
+shows the End platform in the void, the single stone at NB's
+coords centre-screen with the crosshair on it, no box;
+`box-dimpreview-return-default.png` (382,657 B, `454801db…def`)
+is the same Nether cavity/stand with the cyan preview and `6`
+label back; `box-dimpreview-twin-default.png` (382,403 B,
+`a9cb2ed1…732a`) is the same cavity/stand with the crosshair on
+NB's stone and **no box at all** — its chat names the -99.5 NA
+stand, the -102.5 End entry and the -104.5,1,-103.5 End NB click
+stand between the returns. All four selftest frames are the same
+scenes/cameras with neither box. The same default run re-proves
+every prior leg green in one run: dimreset (preview cyan 1030,
+finished cyan 1188), dimbox (pre-click 0, no-click return 3095,
+after-click 0, post-click twin 0), nether (cyan 1034/1524),
+allnegative (red), negfaraway/faraway (purple), build-ceiling
+(green), world-minimum (lime), negative-Y (cyan),
+negative-quadrant (lime), mixed-sign/reversed/diagonal (green),
+vertical (magenta), retarget+start/sky hide, finished+preview,
+two-box, preview pink, near light_blue, far-width, and the carried
+recipe crafted (3/1/2 consumed, grid empty). Logs and frames:
+`../_shared/evidence/measurements/previewtwin/`
+(`e2e-previewtwin-{default,selftest,skip-selftest}.log`, `sdk-*.log`,
+both dimpreview PNG quadruples).
+
+**Ladder (pin `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`, via
+`build-slot.sh`):** `cargo +1.99.1 test --locked --offline` **48
+passed**; clippy `-D warnings` exit 0; `cargo fmt --check` (both
+sources) exit 0; `cargo horizon-mod check` exit 0 (198 items, made
+for 11cd443, native + wasm32 legs); `check measurements.hmod` exit
+0 (0.2.7, sha above); `fits … --build 11cd443…` exit 0
+(`11cd443 made for`); two package builds, byte-identical to the
+file on disk. `BUILD_LOCAL` was unset for test/clippy/fmt and all
+three e2e legs (forwarded); it was set scoped to the package
+`build`/`check`/`fits` steps only, with
+`HORIZON_SDK_BASE=ports/_shared/sdk/11cd443/channel`. The
+pre-existing empty `repin-11cd443/e2e-recipe-selftest.log` was
+regenerated genuinely this slice (`RECIPE_SELFTEST=1` →
+`FAIL`/`EXIT:1`, correct layout crafted `tape_measure x1`).
+
+Gates: `check-slice.py measurements --strict` exit 0;
+`check-e2e-logs.py measurements --strict` exit 0 (logs=72, ok=72).
+
+### Coverage
+
+| Family | Status |
+|---|---|
+| Dimension-change session reset (server + client mirror) | `tested` — dimreset slice (0.2.6) |
+| Finished box drawn only in its own dimension — between teleport and first click | `tested` — dimbox slice (0.2.7) |
+| Unfinished preview drawn only in its own dimension — between teleport and first click | `tested` — dimpreview slice (evidence-only, 0.2.7) |
+| Unfinished preview **returns** on teleport back to its own dimension (gate is draw-only) | `tested` — returntrip slice (evidence-only, 0.2.7) |
+| Finished box **returns** on teleport back to its own dimension (gate is draw-only for finished boxes) | `tested` — finishedreturn slice (evidence-only, 0.2.7) |
+| Finished box does **not** return after an intervening click in another dimension (the click retagged/cleared it) | `tested` — finishedtwin slice (evidence-only, 0.2.7) |
+| Unfinished preview does **not** return after an intervening click in another dimension (the click retagged/cleared it) | `tested` — this slice (evidence-only, 0.2.7 unchanged): same-run preview control cyan 1118 → End aim cyan 0 (no click) → no-click returntrip return cyan 1645 from the identical stand → fresh unfinished NA, End click at NB's coords reads fresh `Point A: -105 3 -105` → post-click return (dimension asserted, identical stand, crosshair on NB, no click on the return aim, bar `Point A: -105 3 -105`) cyan **0 exactly**, every other saturated family 0; contrast returntrip's 1657–2038 no-click return from this stand; `SELFTEST=1` every frame 0 (`FAIL`/`EXIT:1`), plus the `MEASUREMENTS_SKIP_DIMPREVIEW=1` guard selftest reaching the dimreset/dimbox branch (`FAIL`/`EXIT:1`, precondition identical) |
+
+No changelog entry: the package is unchanged (evidence-only slice; see the
+2026-11-21 ruling in `AGENTS.md`). Version stays 0.2.7.
+
+## Next slice
+
+The unfinished-preview twin is proven at NB's own coordinates, but
+that geometry is partly overdetermined: the fresh End A sits at
+exactly the block the Nether return aim targets, so a zero-length
+prospective box would also read cyan 0 there. Assertion
+(evidence-only; no `src/` change expected): extend the dimpreview
+leg under `CONFIGURED=2` with a distinct-coords twin — after the
+End aim frame, place/read back an End stone at **NA's** coords
+(-100,1,-100), click it in the End for a fresh
+`Point A: -100 1 -100`, aim at the End NB stone (-105,3,-105)
+**without clicking** (in-End preview control: the identical cyan
+NA→NB box, cyan ≥ 40, now legitimately drawn in the End), then
+teleport back to the Nether preview stand (-104.5,2,-100.5,
+dimension asserted `minecraft:the_nether`) and aim NB
+**without clicking**: cyan must be **0** (the mirror is tagged to
+the End, and A≠NB here, so zero-length cannot explain it) —
+contrast the same-run preview control cyan ≥ 40 and this slice's
+1645 no-click returntrip return from the identical stand; then
+restore explicitly (sneak-clear the fresh End A where it stands,
+restart `Point A: 100 64 100`, remove the End platform).
+`SELFTEST=1` every frame 0 in the End control / Nether twin pair
+(`FAIL`/`EXIT:1`). Logic tier. (Separately, the manifest
+description still says the original "reports as text instead",
+superseded in 0.2.3 — left for the publishing slice, as every
+slice since has recorded.)
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+## Slice — unfinished preview does not return after an intervening click at distinct coordinates: the distinct-coords twin (evidence-only, 2026-12-12, SDK 11cd443)
+
+Proves the previewtwin slice's `## Next slice` gap in game: the
+post-click twin at **distinct coordinates**, removing the
+zero-length overdetermination of the previewtwin frame (where the
+fresh End A sat at exactly NB's coords, so a zero-length
+prospective box would also read cyan 0). After clicking an End
+stone at **NA's** coords (−100,1,−100) — fresh
+`Point A: -100 1 -100` in the End — aiming at the End NB stone
+(−105,3,−105) without clicking reads **cyan 1652** (the identical
+CYAN box, centre [−102.0, 2.5, −102.0], lengths [6,3,6], now
+legitimately drawn in the End), and teleporting back to the
+identical Nether preview stand (−104.5,2,−100.5, dimension asserted
+`minecraft:the_nether`) and aiming NB without clicking reads cyan
+**exactly 0** — with A≠NB (deltas 5,2,5), so zero-length cannot
+explain it. **No `src/` or package byte changed**:
+`measurements.hmod` **0.2.7**, **35,767 B**, sha256
+`e7041d0ea2541b368a5cc852f1fcd47200398cb600c0537f104152dea11a8581`
+(recomputed on disk before and after; two local package builds
+reproduce it byte-identically). Only `tools/e2e.sh` (the dimpreview
+leg's new third cycle, plus the negative-Y pose-retry hardening
+below; neither is packaged) changed. Version stays 0.2.7.
+
+**Expected counts (stated before playing, in the harness echo and
+comments).** In-End preview control (fresh End A at NA's coords,
+aim End NB, **no click**): cyan **≥ 40** same run — the identical
+CYAN [6,3,6] box now legitimately drawn in the End (the same-run
+Nether preview control measured 1089; the identical box measured
+1105–1304 in prior runs, 1652 here from the End stand). Post-click
+return (Nether stand, dimension asserted `minecraft:the_nether`,
+aim NB, **no click on the return aim**): cyan **exactly 0**, every
+other saturated family **0** (brown < 40 pose threshold; measured
+brown=0) — A (−100,1,−100) ≠ NB (−105,3,−105), so zero-length
+cannot explain it; contrast the same-run preview control ≥ 40 and
+this run's **2150** no-click returntrip return from the identical
+stand (returntrip range 1657–2038). A redraw here is a defect,
+asserted by name (`DISTINCT-PREVIEW REDREW AFTER THE INTERVENING
+CLICK`), as is a missing in-End control
+(`DISTINCT IN-END CONTROL MISSING`: without the ≥ 40 control the
+0 below proves nothing). Bars: fresh Nether NA
+`Point A: -100 1 -100`; End NA stone read back as stone before its
+click; End click fresh `Point A: -100 1 -100` (a stale same-coords
+session would read `Distance: 0.0 blocks (X: 0, Y: 0, Z: 0)`);
+in-End aim that string or empty (60-tick expiry; read
+`Point A: -100 1 -100`); distinct return aim that string or empty
+(read empty) — never a `Distance:`.
+
+**Harness.** The dimpreview leg gained the distinct cycle as a
+**third unfinished cycle**, after the previewtwin frame and its
+assertions' captures (so the returntrip/no-click proof and the
+previewtwin proof stand unchanged earlier in the same run): click
+NA again in the Nether for a fresh unfinished measurement (bar
+asserted `Point A: -100 1 -100`, dimension asserted
+`minecraft:the_nether`), teleport to the End (dimension asserted),
+place an End stone at NA's coords (−100,1,−100) and read NA/NB/
+floor back as stone with the dimension asserted, click the End NA
+stone from the proven 1.5-south NA stand (−99.5,1,−98.5; fresh bar
+asserted), aim at the End NB stone **without clicking** from the
+proven stand stone (`looking-at` pos `[-105,3,-105]` asserted,
+dimension `minecraft:the_end` asserted), screenshot
+`DIMPREVIEW_DISTINCT_END_PNG` (bounded pose retry; none needed in
+the green run), then teleport back to the Nether preview stand,
+restore the stand stone, aim NB without clicking (looking-at
+asserted, dimension asserted), screenshot
+`DIMPREVIEW_DISTINCT_PNG` (bounded pose retry; none needed), remove
+the stand stone. No click happens on either return aim. Restore is
+explicit and replaces the previewtwin restore: teleport to the End
+NA click stand, sneak-click the End NA stone where the fresh End A
+stands (`Measurement cleared` asserted), restart point A
+(100,64,100) in the End arena via `cli_click` (asserted), remove
+the End platform **including the NA stone** — exactly the
+only-End-A state the dimension-reset leg expects.
+
+**One downstream harness hardening** (attempt 1,
+`var/migration/distincttwin-attempt1/`): the negative-Y finished
+frame took red=576 anti-alias fringe beside cyan=2769 (cyan
+already correct) and failed its < 40 assertion; its bounded pose
+retry now also fires on red ≥ 40 (the negfaraway slice's
+world-minimum fringe precedent), final frame still asserted <
+40 in every family — no assertion was weakened. Attempts 2
+(negative-Y brown=72 after 6 pose retries, cyan 4066 correct) and
+3 (retarget bar read empty after the start-block aim) failed
+downstream with the distinct frames already green (1795/0 and
+1776/0) and are kept in `var/migration/distincttwin-attempt{2,3}/`;
+attempt 4 ran the same harness green end to end. The distinct
+leg itself was green on every attempt (1632/0, 1795/0, 1776/0,
+1652/0).
+
+| Leg | Command | Result | Parsed frames |
+|---|---|---|---|
+| default | `CONFIGURED=2 launcher-game.sh run measurements` | `PASS` + `EXIT:0` (attempt 4) | preview control (Nether, aim NB, no click): cyan **1089**; End aim (dimension `minecraft:the_end` asserted, stone at NB's coords read back, no click): cyan **0**; no-click returntrip return (dimension `minecraft:the_nether` asserted, same stand/aim, no click since the control, bar empty): cyan **2150**; NB click `Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`; fresh NA `Point A: -100 1 -100`; End click at NB's coords fresh `Point A: -105 3 -105`; previewtwin post-click return cyan **0 exactly** (bar `Point A: -105 3 -105`); distinct fresh NA `Point A: -100 1 -100`; End NA stone (−100,1,−100) placed and read back stone (NA/NB/floor) with dimension asserted; End click at NA's coords fresh `Point A: -100 1 -100`; **in-End preview control** (dimension `minecraft:the_end` asserted, crosshair on End NB `[-105,3,-105]`, **no click on the aim**, bar `Point A: -100 1 -100`): cyan **1652**, every other saturated family 0; **distinct post-click return** (dimension `minecraft:the_nether` asserted, identical stand, crosshair on NB, **no click on the return aim**, bar empty, A≠NB): cyan **0 exactly**, every other saturated family 0, brown 0; restore bars `Measurement cleared` → `Point A: 100 64 100`; same run re-proves dimreset (preview cyan 1029, finished cyan 1186), dimbox (pre-click 0, no-click return 2774, after-click 0, post-click twin 0), nether and every prior leg plus the carried recipe (3/1/2 consumed, grid empty) |
+| inverted | `SELFTEST=1 CONFIGURED=2 launcher-game.sh run measurements` | `FAIL` + `EXIT:1` | preview control cyan **0**; End aim cyan **0**; no-click return cyan **0**; previewtwin return cyan **0**; distinct End control cyan **0**; distinct return cyan **0**, every other saturated family < 40 in all six frames (`FAIL: SELFTEST: the dimpreview draw was skipped and no frame carried CYAN …`) |
+| inverted (guard) | `MEASUREMENTS_SKIP_DIMPREVIEW=1 SELFTEST=1 CONFIGURED=2 launcher-game.sh run measurements` | `FAIL` + `EXIT:1` | dimpreview skipped (precondition identical: only End A (100,64,100) committed, exactly the state the offscreen leg leaves and the dimreset leg expects); dimreset preview/finished cyan 0/0, dimbox pre-click/return/after/twin cyan 0/0/0/0 (`FAIL: SELFTEST: the dimreset draw was skipped …`) — the finishedtwin/previewtwin guard precedent |
+
+Vision (all twelve PNGs opened with `read`, recounts with
+`count-colours.py` on the copied evidence frames reproduce the log
+counts exactly):
+`box-dimpreview-distinct-end-default.png` (882,110 B, sha256
+`d36b0f4b…eeab`) shows the End platform in the void with the NB
+stone centre-screen, crosshair on it, the thin cyan preview edges
+and a cyan `6` label — the box present **in the End** — its chat
+naming the −100,1,−100 setblock and the −99.5,1,−98.5 End NA click
+stand, with `Point A: -100 1 -100` fading behind the chat band;
+`box-dimpreview-distinct-default.png` (379,751 B, `58635214…82c7`)
+is the sealed Nether cavity/stand, crosshair on NB's stone, **no
+box at all**. The same set's preview (385,655 B, cyan preview + `6`
+back), stale (End platform, no box), return (cyan preview back)
+and twin (Nether cavity, no box) frames agree likewise; all six
+selftest frames (distinct pair 878,590 B / 379,740 B) are the same
+scenes/cameras with neither box. Logs and frames:
+`../_shared/evidence/measurements/distincttwin/`
+(`e2e-distincttwin-{default,selftest,skip-selftest}.log`,
+`sdk-*.log`, both dimpreview PNG sextuples). Attempts 1–3:
+`var/migration/distincttwin-attempt{1,2,3}/`.
+
+**Ladder (pin `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`, via
+`build-slot.sh`):** `cargo +1.99.1 test --locked --offline` **48
+passed**; clippy `-D warnings` exit 0; `cargo fmt --check` (both
+sources) exit 0; `cargo horizon-mod check` exit 0 (198 items, made
+for 11cd443, native + wasm32 legs); `check measurements.hmod` exit
+0 (0.2.7, sha above); `fits … --build 11cd443…` exit 0
+(`11cd443 made for`); two package builds, byte-identical to the
+file on disk. `BUILD_LOCAL` was unset for test/clippy/fmt and all
+three e2e legs (forwarded); it was set scoped to the package
+`build`/`check`/`fits` steps only, with
+`HORIZON_SDK_BASE=ports/_shared/sdk/11cd443/channel`. The
+pre-existing empty `repin-11cd443/e2e-recipe-selftest.log` was
+regenerated genuinely this slice (`RECIPE_SELFTEST=1` →
+`FAIL`/`EXIT:1`, correct layout crafted `tape_measure x1`).
+
+Gates: `check-slice.py measurements --strict` exit 0;
+`check-e2e-logs.py measurements --strict` exit 0 (logs=75, ok=75).
+
+### Coverage
+
+| Family | Status |
+|---|---|
+| Dimension-change session reset (server + client mirror) | `tested` — dimreset slice (0.2.6) |
+| Finished box drawn only in its own dimension — between teleport and first click | `tested` — dimbox slice (0.2.7) |
+| Unfinished preview drawn only in its own dimension — between teleport and first click | `tested` — dimpreview slice (evidence-only, 0.2.7) |
+| Unfinished preview **returns** on teleport back to its own dimension (gate is draw-only) | `tested` — returntrip slice (evidence-only, 0.2.7) |
+| Finished box **returns** on teleport back to its own dimension (gate is draw-only for finished boxes) | `tested` — finishedreturn slice (evidence-only, 0.2.7) |
+| Finished box does **not** return after an intervening click in another dimension (the click retagged/cleared it) | `tested` — finishedtwin slice (evidence-only, 0.2.7) |
+| Unfinished preview does **not** return after an intervening click in another dimension (the click retagged/cleared it) | `tested` — previewtwin slice (evidence-only, 0.2.7) |
+| Unfinished preview does not return after an intervening click at **distinct coordinates** (A≠target, so zero-length cannot explain the 0) | `tested` — this slice (evidence-only, 0.2.7 unchanged): same-run preview control cyan 1089 → End aim cyan 0 (no click) → no-click returntrip return cyan 2150 from the identical stand → fresh NA, End click at NB's coords reads fresh `Point A: -105 3 -105`, post-click return cyan **0 exactly** → distinct cycle: fresh NA, End stone at NA's coords (−100,1,−100) read back and clicked for fresh `Point A: -100 1 -100`, **in-End preview control cyan 1652** (aim End NB, no click, dimension asserted) → post-click return to the identical Nether stand (dimension asserted, crosshair on NB, no click on the return aim, bar empty) cyan **0 exactly**, every other saturated family 0, A≠NB; contrast the same-run in-End control 1652 and the 2150 no-click return; `SELFTEST=1` every frame 0 (`FAIL`/`EXIT:1`), plus the `MEASUREMENTS_SKIP_DIMPREVIEW=1` guard selftest reaching the dimreset/dimbox branch (`FAIL`/`EXIT:1`, precondition identical) |
+
+No changelog entry: the package is unchanged (evidence-only slice; see the
+2026-11-21 ruling in `AGENTS.md`). Version stays 0.2.7.
+
+## Next slice
+
+The distinct-coords twin proves an End-tagged unfinished preview
+does not draw in the Nether (cyan 0 with A≠NB), and the in-End
+control frame proves it *does* draw in the End it was tagged in —
+but that the End-tagged preview **returns on re-entry to the End**
+after a no-click Nether sojourn is unproven (the returntrip slice
+proved the symmetric Nether-tagged preview return; no frame has
+yet shown an End-tagged session surviving a round trip back into
+the End). Assertion (evidence-only; no `src/` change expected):
+extend the dimpreview leg under `CONFIGURED=2` after the
+distinct-coords twin frame (cyan 0, no click since the End NA
+click) — teleport **back to the End** preview stand (−104.5,2,−100.5,
+dimension asserted `minecraft:the_end`, End NA stone still at
+(−100,1,−100) and End NB stone at (−105,3,−105) read back), aim
+the End NB stone **without clicking**: cyan must be **≥ 40** again
+(comparable to this slice's 1652 in-End control from the identical
+stand/aim — the End-tagged session was kept across the Nether
+sojourn, only its draw was gated) — then restore explicitly as
+this slice does (sneak-clear the fresh End A at NA's coords,
+restart `Point A: 100 64 100`, remove the End platform).
+`SELFTEST=1` every frame 0 in the End-return frame (`FAIL`/`EXIT:1`).
+Logic tier. (Separately, the manifest description still says the
+original "reports as text instead", superseded in 0.2.3 — left for
+the publishing slice, as every slice since has recorded.)
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+## Slice — End-tagged unfinished preview returns on re-entry to the End (evidence-only, 2026-12-12, SDK 11cd443)
+
+Proves the distincttwin slice's `## Next slice` gap in game: an
+End-tagged unfinished preview survives a no-click Nether sojourn
+and redraws on re-entry to the End. After the distinct cycle's
+End click at NA's coords (fresh `Point A: -100 1 -100` in the
+End) and its in-End control aim (cyan **1662** this run), the
+identical stand in the Nether read cyan **exactly 0** (the
+distinct frame, no click since the End NA click); teleporting
+**back** to the End stand (−104.5,2,−100.5, dimension asserted
+`minecraft:the_end`, End NA/NB stones read back as stone before
+the aim) and aiming the End NB stone **without clicking** read
+cyan **1509** — comparable to the same-run in-End control — so
+the End-tagged session was kept across the Nether sojourn, only
+its draw was gated. **No `src/` or package byte changed**:
+`measurements.hmod` **0.2.7**, **35,767 B**, sha256
+`e7041d0ea2541b368a5cc852f1fcd47200398cb600c0537f104152dea11a8581`
+(recomputed on disk before and after; two local package builds
+reproduce it byte-identically). Only `tools/e2e.sh` (the
+dimpreview leg's new fourth cycle, not packaged) changed.
+Version stays 0.2.7.
+
+**Expected counts (stated before playing, in the harness echo
+and comments).** In-End control (same run, fresh End A at NA's
+coords, aim End NB, no click): cyan **≥ 40** — measured 1662
+(distincttwin measured 1652 from the identical stand). Nether
+return (identical stand, dimension asserted
+`minecraft:the_nether`, aim NB, **no click on the return aim**):
+cyan **exactly 0**, every other saturated family 0 (brown < 40
+pose threshold; measured brown=0) — A≠NB, so zero-length cannot
+explain it. End re-entry (identical stand back in the End,
+dimension asserted `minecraft:the_end`, End NA
+(−100,1,−100)/NB (−105,3,−105) stones read back as stone
+**before** the aim, aim End NB, **no click on the re-entry
+aim**): cyan **≥ 40** comparable to the same-run in-End control;
+1509 measured. Stays 0 is a defect (the End-tagged session was
+dropped, not merely draw-gated), asserted by name
+(`END-REENTRY PREVIEW DID NOT RETURN`: TDD fix + bump). Bars:
+End click fresh `Point A: -100 1 -100`; in-End aim that string
+(read it); distinct return aim that string or empty (read
+empty, 60-tick expiry); re-entry aim that string or empty
+(read empty) — never a `Distance:` on either aim.
+
+**Sequencing vs restore (stated in the harness).** The
+re-entry leg runs **before** the restore that removes the End
+platform: NA/NB (and the stand stone) are still standing
+exactly as built by the distinct cycle, read back in the End
+before the aim; only afterwards does the unchanged restore
+sneak-clear the fresh End A at NA's coords where it stands,
+restart `Point A: 100 64 100` and remove the platform including
+the NA stone.
+
+**Harness.** The dimpreview leg gained the re-entry as a
+**fourth unfinished cycle**, immediately after the distinct
+Nether frame's pose-retry captures and its Nether stand-stone
+removal (so the returntrip, previewtwin and distincttwin proofs
+stand unchanged earlier in the same run): teleport back to the
+End stand (−104.5,2,−100.5, dimension asserted
+`minecraft:the_end`), re-place the stand stone, teleport onto
+it, poll NA/NB/stand/floor read-backs as stone with the
+dimension asserted, aim the End NB stone **without clicking**
+(`looking-at` pos `[-105,3,-105]` asserted, dimension asserted),
+read the bar as above, screenshot `DIMPREVIEW_ENDREENTRY_PNG`
+(bounded pose retry; none needed in the green run — first
+capture settled at brown=0). No click happens on the re-entry
+aim. The frame is parsed and asserted in both branches:
+default requires cyan ≥ 40 (named defect message, other
+saturated families < 40), SELFTEST requires every frame < 40.
+
+| Leg | Command | Result | Parsed frames |
+|---|---|---|---|
+| default | `CONFIGURED=2 launcher-game.sh run measurements` | `PASS` + `EXIT:0` | preview control (Nether, aim NB, no click): cyan **1128**; End aim (dimension `minecraft:the_end` asserted, stone at NB's coords read back, no click): cyan **0**; no-click returntrip return (dimension asserted, same stand/aim, no click since the control, bar empty): cyan **2055**; NB click `Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`; fresh NA `Point A: -100 1 -100`; End click at NB's coords fresh `Point A: -105 3 -105`; previewtwin post-click return cyan **0 exactly** (bar `Point A: -105 3 -105`); distinct fresh NA `Point A: -100 1 -100`; End NA stone (−100,1,−100) placed and read back stone (NA/NB/floor, dimension asserted); End click at NA's coords fresh `Point A: -100 1 -100`; **in-End preview control** (dimension `minecraft:the_end` asserted, crosshair on End NB `[-105,3,-105]`, **no click**, bar `Point A: -100 1 -100`): cyan **1662**, every other saturated family 0; **distinct post-click return** (dimension `minecraft:the_nether` asserted, identical stand, crosshair on NB, **no click on the return aim**, bar empty, A≠NB): cyan **0 exactly**, every other saturated family 0, brown 0; **End re-entry** (teleport back to (−104.5,2,−100.5), dimension `minecraft:the_end` asserted, NA/NB/stand/floor read back stone **before the aim**, crosshair on End NB `[-105,3,-105]`, **no click on the re-entry aim**, bar empty): cyan **1509**, every other saturated family 0, brown 0; restore (after the re-entry, platform removed) bars `Measurement cleared` → `Point A: 100 64 100`; same run re-proves dimreset (preview cyan 1258, finished cyan 1384), dimbox (pre-click 0, no-click return 2807, after-click 0, post-click twin 0), nether (cyan 1023/1109) and every prior leg plus the carried recipe (3/1/2 consumed, grid empty) |
+| inverted | `SELFTEST=1 CONFIGURED=2 launcher-game.sh run measurements` | `FAIL` + `EXIT:1` | preview control cyan **0**; End aim cyan **0**; no-click return cyan **0**; twin cyan **0**; distinct End control cyan **0**; distinct return cyan **0**; End re-entry cyan **0**, every other saturated family < 40 in all seven frames (`FAIL: SELFTEST: the dimpreview draw was skipped and no frame carried CYAN …`) |
+| inverted (guard) | `MEASUREMENTS_SKIP_DIMPREVIEW=1 SELFTEST=1 CONFIGURED=2 launcher-game.sh run measurements` | `FAIL` + `EXIT:1` | dimpreview skipped (precondition identical: only End A (100,64,100) committed, exactly the state the offscreen leg leaves and the dimreset leg expects); dimreset preview/finished cyan 0/0, dimbox pre-click/return/after/twin cyan 0/0/0/0 (`FAIL: SELFTEST: the dimreset draw was skipped …`) — the distincttwin guard precedent |
+
+Vision (all frames opened with `read`; recounts with
+`count-colours.py` on the copied evidence frames reproduce the
+log counts exactly — 1662/0/1509 default, 0 selftest):
+`box-dimpreview-endreentry-default.png` (888,403 B, sha256
+`87c3582e…3c39`) shows the End platform in the void with the
+NB stone centre-screen, crosshair on it and the thin cyan
+preview edges and a cyan `6` label **back** — its chat naming
+the repeated −104.5,2,−100.5 teleports (round trip included);
+`box-dimpreview-distinct-default.png` (379,418 B, `5e9b39e1…14ce`)
+is the sealed Nether cavity/stand, crosshair on NB's stone,
+**no box at all**; `box-dimpreview-distinct-end-default.png`
+(881,159 B, `363dabe2…759`) is the same End platform/aim with
+the cyan preview and `6` label present (the in-End control).
+The selftest re-entry frame (898,204 B, `ed05db1c…c52`) is the
+same End scene/camera with the crosshair on NB's stone and
+neither box; the preview (386,078 B) and return (398,514 B)
+defaults likewise show the cyan preview present. Logs and
+frames: `../_shared/evidence/measurements/endreentry/`
+(`e2e-endreentry-{default,selftest,skip-selftest}.log`,
+`sdk-*.log`, both dimpreview PNG septuples). No discarded
+attempts this slice: the first default run was green end to
+end, and the distinct leg was green as before (1662/0).
+
+**Ladder (pin `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`, via
+`build-slot.sh`):** `cargo +1.99.1 test --locked --offline` **48
+passed**; clippy `-D warnings` exit 0; `cargo fmt --check`
+(both sources) exit 0; `cargo horizon-mod check` exit 0 (198
+items, made for 11cd443, native + wasm32 legs);
+`check measurements.hmod` exit 0 (0.2.7, sha above);
+`fits … --build 11cd443…` exit 0 (`11cd443 made for`); two
+package builds, byte-identical to the file on disk.
+`BUILD_LOCAL` was unset for test/clippy/fmt and all three e2e
+legs (forwarded); it was set scoped to the package
+`build`/`check`/`fits` steps only, with
+`HORIZON_SDK_BASE=ports/_shared/sdk/11cd443/channel`. The
+pre-existing empty `repin-11cd443/e2e-recipe-selftest.log` was
+regenerated genuinely this slice (`RECIPE_SELFTEST=1` →
+`FAIL`/`EXIT:1`, correct layout crafted `tape_measure x1`).
+
+Gates: `check-slice.py measurements --strict` exit 0;
+`check-e2e-logs.py measurements --strict` exit 0 (logs=78,
+ok=78, after the recipe regen).
+
+### Coverage
+
+| Family | Status |
+|---|---|
+| Dimension-change session reset (server + client mirror) | `tested` — dimreset slice (0.2.6) |
+| Finished box drawn only in its own dimension — between teleport and first click | `tested` — dimbox slice (0.2.7) |
+| Unfinished preview drawn only in its own dimension — between teleport and first click | `tested` — dimpreview slice (evidence-only, 0.2.7) |
+| Unfinished preview **returns** on teleport back to its own dimension (gate is draw-only) | `tested` — returntrip slice (evidence-only, 0.2.7) |
+| Finished box **returns** on teleport back to its own dimension (gate is draw-only for finished boxes) | `tested` — finishedreturn slice (evidence-only, 0.2.7) |
+| Finished box does **not** return after an intervening click in another dimension (the click retagged/cleared it) | `tested` — finishedtwin slice (evidence-only, 0.2.7) |
+| Unfinished preview does **not** return after an intervening click in another dimension (the click retagged/cleared it) | `tested` — previewtwin slice (evidence-only, 0.2.7) |
+| Unfinished preview does not return after an intervening click at **distinct coordinates** (A≠target, so zero-length cannot explain the 0) | `tested` — distincttwin slice (evidence-only, 0.2.7) |
+| Unfinished **End-tagged** preview **returns on re-entry to the End** after a no-click Nether sojourn (the symmetric returntrip, End-tagged) | `tested` — this slice (evidence-only, 0.2.7 unchanged): same-run in-End distinct control cyan 1662 (aim End NB, no click) → distinct Nether return cyan **0 exactly** (dimension asserted, identical stand, crosshair on NB, no click on the return aim, bar empty, A≠NB) → End re-entry (dimension `minecraft:the_end` asserted, End NA/NB stones read back as stone **before** the aim — sequenced before the restore removes the platform — crosshair on End NB, **no click on the re-entry aim**, bar empty) cyan **1509** again, comparable to the 1662 control; contrast the 0 distinct Nether frame in the same run; `SELFTEST=1` every frame 0 (`FAIL`/`EXIT:1`), plus the `MEASUREMENTS_SKIP_DIMPREVIEW=1` guard selftest reaching the dimreset/dimbox branch (`FAIL`/`EXIT:1`, precondition identical) |
+
+No changelog entry: the package is unchanged (evidence-only slice; see the
+2026-11-21 ruling in `AGENTS.md`). Version stays 0.2.7.
+
+## Next slice
+
+The End-tagged unfinished preview now has the full story
+(draws in the End, cyan 0 in the Nether at distinct coords,
+returns on re-entry to the End — this slice), but the
+**End-tagged finished box's** return is unproven: the
+finishedreturn slice proved a *Nether-tagged* finished box
+returns to the Nether with no click, and this leg's finished
+frames are all Nether-tagged. Assertion (evidence-only; no
+`src/` change expected): in the dimpreview leg under
+`CONFIGURED=2`, finish a box **in the End** on the existing
+platform (click End NA (−100,1,−100), then End NB
+(−105,3,−105) for `Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`,
+finished frame from the −102.5,3,−94.5 stand aimed at the
+centre [−102.0, 2.5, −102.0]: cyan ≥ 40), teleport to the
+Nether at the same coordinates (dimension asserted
+`minecraft:the_nether`, sealed arena standing, aim the centre
+**without clicking**: cyan 0 — the End-tagged finished box is
+gated out, contrast the finished control), then teleport
+**back** to the End stand (dimension asserted
+`minecraft:the_end`, End NA/NB read back, aim the centre
+**without clicking**, bar the finish `Distance: 7.3 …` or
+empty, never a fresh point): cyan must be **≥ 40** again,
+comparable to the End finished control (the session was kept
+across the Nether sojourn, only the draw was gated); then
+restore explicitly (sneak-clear the finished box clicking End
+NA, restart `Point A: 100 64 100`, remove the End platform).
+`SELFTEST=1` every frame 0 (`FAIL`/`EXIT:1`). Logic tier.
+(Separately, the manifest description still says the original
+"reports as text instead", superseded in 0.2.3 — left for the
+publishing slice, as every slice since has recorded.)
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+## Slice — End-tagged finished box returns on re-entry to the End (evidence-only, 2026-12-12, SDK 11cd443)
+
+Proves the endreentry slice's `## Next slice` gap in game: an
+End-tagged **finished** box survives a no-click Nether sojourn and
+redraws on re-entry to the End. After the endreentry frame, the
+endreentry unfinished End A was sneak-cleared where it stands
+(`Measurement cleared`), End NA (−100,1,−100) was clicked fresh
+(`Point A: -100 1 -100`) and End NB (−105,3,−105) finished it
+(`Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`); the End finished-control
+frame (stand −102.5,3,−94.5 aimed at the centre
+[−102.0,2.5,−102.0], no click) read cyan **3748**. Teleporting to the
+Nether at the same coords (dimension asserted
+`minecraft:the_nether`) and aiming the centre **without clicking**
+read cyan **exactly 0**, every other saturated family 0, brown 0;
+teleporting **back** to the End stand (dimension asserted
+`minecraft:the_end`, End NA/NB stones read back as stone **before**
+the aim) and aiming the centre **without clicking** read cyan
+**5085** — comparable to (indeed above) the same-run End finished
+control. The End-tagged finished session was kept across the Nether
+sojourn, only its draw was gated. **No `src/` or package byte
+changed**: `measurements.hmod` **0.2.7**, **35,767 B**, sha256
+`e7041d0ea2541b368a5cc852f1fcd47200398cb600c0537f104152dea11a8581`
+(recomputed on disk before and after; two local package builds
+reproduce it byte-identically). Only `tools/e2e.sh` (the dimpreview
+leg's new fifth finished cycle, not packaged) changed. Version
+stays 0.2.7. Nothing was published.
+
+**Expected counts (stated before playing, in the harness echo and
+comments).** End finished control (same run, finished in the End,
+aim centre, no click): cyan **≥ 40** — measured 3748 (the identical
+CYAN [6,3,6] box the dimreset leg measured in the Nether from this
+stand). Nether centre aim (same coords, dimension asserted
+`minecraft:the_nether`, aim centre, **no click on the aim**): cyan
+**exactly 0**, every other saturated family 0 (brown < 40 pose
+threshold; measured brown=0). End re-entry (same stand back in the
+End, dimension asserted `minecraft:the_end`, End NA/NB stones read
+back as stone **before** the aim, aim centre, **no click on the
+re-entry aim**): cyan **≥ 40** comparable to the same-run End
+finished control; 5085 measured. Stays 0 is a defect (the
+End-tagged finished session was dropped, not merely draw-gated),
+asserted by name (`END-FINISHED BOX DID NOT RETURN`: TDD fix +
+bump). Bars: pre-clear `Measurement cleared`; End NA click
+`Point A: -100 1 -100`; End NB click `Distance: 7.3 blocks (X: 5,
+Y: 2, Z: 5)`; finished-control aim that string (read it); Nether
+centre aim that string or empty (read empty, 60-tick expiry);
+re-entry aim that string or empty (read empty) — never a fresh
+`Point A:` on either aim.
+
+**Sequencing vs restore (stated in the harness).** The
+endfinishedreturn leg runs **before** the restore that removes the
+End platform: NA/NB (and a new stand stone at (−103,2,−95) under the
+−102.5,3,−94.5 finished stand, over the void south of the platform)
+are still standing exactly as built, read back in the End before
+both aims; only afterwards does the restore sneak-clear the
+finished End box clicking the End NA stone, restart
+`Point A: 100 64 100` and remove the platform including the stand
+stone.
+
+**Harness.** The dimpreview leg gained the finished cycle as a
+**fifth cycle**, immediately after the endreentry frame's pose-retry
+captures (so the returntrip, previewtwin, distincttwin and
+endreentry proofs stand unchanged earlier in the same run):
+sneak-clear the endreentry End A at the NA click stand (dimension
+asserted, `Measurement cleared` asserted), click End NA fresh,
+click End NB from the proven 1.5-south stand (NB read back, dimension
+asserted), place/read back the stand stone, then the finished-control
+/ Nether centre-aim / End re-entry frames above, each aimed at the
+centre [−102.0,2.5,−102.0] **without clicking** (bounded pose retry;
+none needed in the green run — first captures settled at brown=0).
+The frames are parsed and asserted in both branches: default
+requires control ≥ 40 (named), Nether exactly 0 with every other
+saturated family exactly 0, re-entry ≥ 40 (named defect message);
+SELFTEST requires every frame < 40. One discarded attempt is
+preserved (`var/migration/endfin-attempt1/`): the first default run
+flaked on the pre-existing dimpreview preview-control bar read
+(60-tick overlay expired under load, `EXIT:1`) before this leg; the
+rerun was green end to end.
+
+| Leg | Command | Result | Parsed frames |
+|---|---|---|---|
+| default | `CONFIGURED=2 launcher-game.sh run measurements` | `PASS` + `EXIT:0` | preview control (Nether, aim NB, no click): cyan **1030**; End aim (dimension `minecraft:the_end` asserted, stone at NB's coords read back, no click): cyan **0**; no-click returntrip return cyan **1900**; NB click `Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`; previewtwin post-click return cyan **0 exactly** (bar `Point A: -105 3 -105`); distinct in-End control cyan **1691**; distinct post-click return cyan **0 exactly** (bar empty, A≠NB); endreentry (dimension `minecraft:the_end` asserted, NA/NB read back before the aim, no click) cyan **1576**; **endfin pre-clear** `Measurement cleared`; **End NA** `Point A: -100 1 -100`; **End NB finish** `Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`; **End finished control** (dimension `minecraft:the_end` asserted, NA/NB/stand/floor read back stone **before the aim**, stand (−102.5,3,−94.5) aimed at centre [−102.0,2.5,−102.0], **no click**, bar `Distance: 7.3 …`): cyan **3748**, every other saturated family 0, brown 0; **endfin Nether centre aim** (dimension `minecraft:the_nether` asserted, same coords, centre aim, **no click on the aim**, bar empty): cyan **0 exactly**, every other saturated family 0, brown 0; **End re-entry** (teleport back to (−102.5,3,−94.5), dimension `minecraft:the_end` asserted, NA/NB/stand/floor read back stone **before the aim**, centre aim, **no click on the re-entry aim**, bar empty): cyan **5085**, every other saturated family 0, brown 0 — comparable to the 3748 control; restore bars `Measurement cleared` → `Point A: 100 64 100`; same run re-proves dimreset (preview cyan 1304, finished cyan 1391), dimbox (pre-click 0, no-click return 2807, after-click 0, post-click twin 0), nether (cyan 1023/1109) and every prior leg plus the carried recipe (3/1/2 consumed, grid empty) |
+| inverted | `SELFTEST=1 CONFIGURED=2 launcher-game.sh run measurements` | `FAIL` + `EXIT:1` | preview control cyan **0**; End aim cyan **0**; no-click return cyan **0**; twin cyan **0**; distinct End control cyan **0**; distinct return cyan **0**; End re-entry cyan **0**; End finished control cyan **0**; End-finished Nether centre aim cyan **0**; End-finished re-entry cyan **0**, every other saturated family < 40 in all ten frames (`FAIL: SELFTEST: the dimpreview draw was skipped and no frame carried CYAN …`) |
+| inverted (guard) | `MEASUREMENTS_SKIP_DIMPREVIEW=1 SELFTEST=1 CONFIGURED=2 launcher-game.sh run measurements` | `FAIL` + `EXIT:1` | dimpreview skipped (precondition identical: only End A (100,64,100) committed, exactly the state the offscreen leg leaves and the dimreset leg expects); dimreset preview/finished cyan 0/0, dimbox pre-click/return/after/twin cyan 0/0/0/0 (`FAIL: SELFTEST: the dimreset draw was skipped …`) — the distincttwin guard precedent |
+
+Vision (all frames opened with `read`; recounts with
+`count-colours.py` on the copied evidence frames reproduce the log
+counts exactly — 3748/0/5085 default, 0 selftest):
+`box-dimpreview-endfin-default.png` (1,000,898 B, sha256
+`1dbc260e…ea6cd`) shows the End platform in the void with the thin
+cyan finished AABB and cyan `6` labels — the box present **in the
+End where it was finished** — its chat naming the −99.5/−104.5 click
+teleports and the −102.5 finished stand;
+`box-dimpreview-endfin-nether-default.png` (466,735 B,
+`2a1305fe…598ba`) is the sealed Nether cavity/stand aimed at the
+centre, **no box at all**;
+`box-dimpreview-endfin-return-default.png` (1,014,766 B,
+`63ba97fc…03cd6`) is the same End platform/stand with the cyan
+finished box and `6`/`3` labels **back** — its chat naming the
+repeated −102.5,3,−94.5 teleports (the round trip). The selftest
+re-entry frame (1,034,851 B, `c95c75ce…0e8`) is the same End
+scene/camera with the crosshair at the centre and neither box. Logs
+and frames: `../_shared/evidence/measurements/endfinishedreturn/`
+(`e2e-endfin-{default,selftest,skip-selftest}.log`, `sdk-*.log`,
+both dimpreview PNG decuples).
+
+**Ladder (pin `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`, via
+`build-slot.sh`):** `cargo +1.99.1 test --locked --offline` **48
+passed**; clippy `-D warnings` exit 0; `cargo fmt --check` (both
+sources) exit 0; `cargo horizon-mod check` exit 0 (198 items, made
+for 11cd443, native + wasm32 legs); `check measurements.hmod` exit
+0 (0.2.7, sha above); `fits … --build 11cd443…` exit 0
+(`11cd443  made for`); two package builds, byte-identical to the
+file on disk. `BUILD_LOCAL` was unset for test/clippy/fmt and all
+three e2e legs (forwarded); it was set scoped to the package
+`build`/`check`/`fits` steps only, with
+`HORIZON_SDK_BASE=ports/_shared/sdk/11cd443/channel`. The
+pre-existing empty `repin-11cd443/e2e-recipe-selftest.log` was
+regenerated genuinely this slice (`RECIPE_SELFTEST=1` →
+`FAIL`/`EXIT:1`, correct layout crafted `tape_measure x1`).
+
+Gates: `check-slice.py measurements --strict` exit 0;
+`check-e2e-logs.py measurements --strict` exit 0 (logs=81, ok=81,
+after the recipe regen).
+
+### Coverage
+
+| Family | Status |
+|---|---|
+| Dimension-change session reset (server + client mirror) | `tested` — dimreset slice (0.2.6) |
+| Finished box drawn only in its own dimension — between teleport and first click | `tested` — dimbox slice (0.2.7) |
+| Unfinished preview drawn only in its own dimension — between teleport and first click | `tested` — dimpreview slice (evidence-only, 0.2.7) |
+| Unfinished preview **returns** on teleport back to its own dimension (gate is draw-only) | `tested` — returntrip slice (evidence-only, 0.2.7) |
+| Finished box **returns** on teleport back to its own dimension (gate is draw-only for finished boxes) | `tested` — finishedreturn slice (evidence-only, 0.2.7) |
+| Finished box does **not** return after an intervening click in another dimension (the click retagged/cleared it) | `tested` — finishedtwin slice (evidence-only, 0.2.7) |
+| Unfinished preview does **not** return after an intervening click in another dimension (the click retagged/cleared it) | `tested` — previewtwin slice (evidence-only, 0.2.7) |
+| Unfinished preview does not return after an intervening click at **distinct coordinates** (A≠target, so zero-length cannot explain the 0) | `tested` — distincttwin slice (evidence-only, 0.2.7) |
+| Unfinished **End-tagged** preview **returns on re-entry to the End** after a no-click Nether sojourn (the symmetric returntrip, End-tagged) | `tested` — endreentry slice (evidence-only, 0.2.7) |
+| **End-tagged finished** box **returns on re-entry to the End** after a no-click Nether sojourn (the symmetric finishedreturn, End-tagged) | `tested` — this slice (evidence-only, 0.2.7 unchanged): End finished control cyan 3748 (finished NA→NB in the End, centre aim, no click) → Nether centre aim cyan **0 exactly** (dimension asserted, same coords, no click on the aim, bar empty) → End re-entry (dimension `minecraft:the_end` asserted, End NA/NB stones read back as stone **before** the aim — sequenced before the restore removes the platform — centre aim, **no click on the re-entry aim**, bar empty) cyan **5085** again, comparable to the 3748 control; contrast the 0 Nether frame in the same run; `SELFTEST=1` every frame 0 (`FAIL`/`EXIT:1`), plus the `MEASUREMENTS_SKIP_DIMPREVIEW=1` guard selftest reaching the dimreset/dimbox branch (`FAIL`/`EXIT:1`, precondition identical) |
+
+No changelog entry: the package is unchanged (evidence-only slice; see the
+2026-11-21 ruling in `AGENTS.md`). Version stays 0.2.7.
+
+## Slice — End-tagged finished box counterfactual twin (evidence-only, 2026-12-12, SDK 11cd443)
+
+Proves the endfinishedreturn slice's `## Next slice` gap in game: an
+intervening click in another dimension retags/clears an End-tagged
+**finished** box, so it does not redraw on End re-entry. After the
+endfinishedreturn cycle's no-click re-entry frame, the player teleported
+to the Nether NA click stand (−99.5,1,−98.5, dimension asserted
+`minecraft:the_nether`, Nether NA stone read back as stone) and clicked
+NA (−100,1,−100) for a fresh `Point A: -100 1 -100` — the click-time
+dimension reset (`apply_click`, `src/lib.rs:102-107`) clearing the
+End-tagged finished session to an unfinished Nether one on both halves.
+Teleporting **back** to the identical End finished stand (−102.5,3,−94.5,
+dimension asserted `minecraft:the_end`, End NA/NB/stand/floor stones read
+back as stone **before** the aim, centre aim [−102.0,2.5,−102.0], **no
+click on the re-entry aim**, bar the Nether `Point A: -100 1 -100`) read
+cyan **exactly 0**, every other saturated family 0, brown 0 — contrast
+the same-run End finished control cyan **5342** and the just-measured
+no-click re-entry cyan **5090** from this identical stand/aim. The twin
+stays gone because the intervening click retagged it. **No `src/` or
+package byte changed**: `measurements.hmod` **0.2.7**, **35,767 B**, sha256
+`e7041d0ea2541b368a5cc852f1fcd47200398cb600c0537f104152dea11a8581`
+(recomputed on disk before and after; two local package builds reproduce
+it byte-identically). Only `tools/e2e.sh` (the dimpreview leg's new sixth
+twin cycle, not packaged) changed. Version stays 0.2.7. Nothing was
+published.
+
+**Expected counts (stated before playing, in the harness echo and
+comments).** End finished control (same run, finished in the End, aim
+centre, no click): cyan **≥ 40** — measured 5342. Nether click at NA
+(−100,1,−100): fresh `Point A: -100 1 -100` bar, parsed and asserted.
+End re-entry after that click (dimension asserted `minecraft:the_end`,
+End NA/NB stones read back as stone **before** the aim, aim centre, **no
+click on the re-entry aim**): cyan **exactly 0**, every other saturated
+family 0 (brown < 40 pose threshold; measured brown=0) — contrast the
+no-click re-entry ≥ 40 (5090) from the identical stand measured just
+before in the same run. Stays ≥ 40 is a defect (the intervening click
+did not retag/clear), asserted by name (`END-FINISHED BOX REDREW AFTER
+THE INTERVENING CLICK`: TDD fix + bump). None measured. Bars: End NA
+`Point A: -100 1 -100`; End NB `Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`;
+finished-control aim that string; Nether centre aim empty; no-click
+re-entry aim empty; twin Nether click `Point A: -100 1 -100`; twin
+re-entry aim that string (read it) — never the finish `Distance:` on
+the twin aim.
+
+**Sequencing vs restore (stated in the harness).** The endfinishedtwin
+leg runs **after** the endfinishedreturn cycle — control frame, Nether
+centre aim (0), and no-click End re-entry frame (≥ 40) — so the no-click
+contrast stands earlier in the same run; inserting the intervening click
+any earlier would destroy the finished session the re-entry contrast
+measures. It runs **before** the restore that removes the End platform,
+so End NA/NB (and the stand stone) are still standing, read back in the
+End before the twin aim. The restore then runs explicitly as before —
+teleport to the End NA stand, sneak-click the End NA stone, restart
+`Point A: 100 64 100`, remove the End platform including the stand stone
+— with one bar adapted to the post-twin state and stated in the harness:
+the twin's Nether click had already retagged/cleared the finished box,
+and this sneak-click's click-time dimension change clears the
+Nether-tagged unfinished A before the pop, so it reads
+`No measurement to clear` (asserted), not `Measurement cleared`.
+
+**Harness.** The dimpreview leg gained the twin as a **sixth cycle**,
+immediately after the endfin re-entry frame's pose-retry captures (so
+the returntrip, previewtwin, distincttwin, endreentry and
+endfinishedreturn proofs stand unchanged earlier in the same run):
+teleport to the Nether NA stand (dimension asserted, Nether NA stone
+read back by poll), click NA, teleport back to the End finished stand
+(polled dimension entry, NA/NB/stand/floor read back by poll), then aim
+the centre **without clicking** (bounded pose retry; none needed in the
+green run — first capture brown=0). The frame is parsed and asserted in
+both branches: default requires control ≥ 40 (named, predecessor leg),
+no-click re-entry ≥ 40 (named, predecessor leg), twin exactly 0 with
+every other saturated family exactly 0; SELFTEST requires every frame
+< 40. One discarded attempt is preserved
+(`var/migration/endfintwin-attempt1/`): the first default run flaked on
+the pre-existing negfaraway leg's first NA click (`cannot click block
+NA`, `FAIL`/`EXIT:1`) before the dimpreview leg began; the rerun was
+green end to end (5342/0/5090/0).
+
+| Leg | Command | Result | Parsed frames |
+|---|---|---|---|
+| default | `CONFIGURED=2 launcher-game.sh run measurements` | `PASS` + `EXIT:0` | preview control (Nether, aim NB, no click): cyan **1019**; End aim cyan **0**; no-click returntrip return cyan **1938**; NB click `Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`; previewtwin post-click return cyan **0 exactly** (bar `Point A: -105 3 -105`); distinct in-End control cyan **1770**; distinct post-click return cyan **0 exactly** (bar empty, A≠NB); endreentry cyan **2029**; **endfin pre-clear** `Measurement cleared`; **End NA** `Point A: -100 1 -100`; **End NB finish** `Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`; **End finished control** (dimension `minecraft:the_end` asserted, NA/NB/stand/floor read back stone **before the aim**, stand (−102.5,3,−94.5) aimed at centre [−102.0,2.5,−102.0], **no click**, bar `Distance: 7.3 …`): cyan **5342**, every other saturated family 0, brown 0; **endfin Nether centre aim** (dimension `minecraft:the_nether` asserted, same coords, centre aim, **no click on the aim**, bar empty): cyan **0 exactly**, every other saturated family 0, brown 0; **no-click End re-entry** (dimension asserted, NA/NB/stand/floor read back stone before aim, centre aim, **no click**, bar empty): cyan **5090**, every other saturated family 0, brown 0; **endfintwin Nether click** (dimension `minecraft:the_nether` asserted, Nether NA stone read back, click NA (−100,1,−100)): bar `Point A: -100 1 -100`; **endfintwin End re-entry** (teleport back to (−102.5,3,−94.5), dimension `minecraft:the_end` asserted, NA/NB/stand/floor read back stone **before the aim**, centre aim, **no click on the re-entry aim**, bar `Point A: -100 1 -100` read): cyan **exactly 0**, every other saturated family 0, brown 0; restore bars `No measurement to clear` (post-twin adapted clear, see above) → `Point A: 100 64 100`; same run re-proves dimreset (preview cyan 1287, finished cyan 1389), dimbox (pre-click 0, no-click return 2813, after-click 0, post-click twin 0), nether (cyan 1025/1186) and every prior leg plus the carried recipe (3/1/2 consumed, grid empty) |
+| inverted | `SELFTEST=1 CONFIGURED=2 launcher-game.sh run measurements` | `FAIL` + `EXIT:1` | preview control cyan **0**; End aim cyan **0**; no-click return cyan **0**; twin cyan **0**; distinct End control cyan **0**; distinct return cyan **0**; End re-entry cyan **0**; End finished control cyan **0**; End-finished Nether centre aim cyan **0**; End-finished re-entry cyan **0**; End-finished twin re-entry cyan **0**, every other saturated family < 40 in all eleven frames (`FAIL: SELFTEST: the dimpreview draw was skipped and no frame carried CYAN …`) |
+| inverted (guard) | `MEASUREMENTS_SKIP_DIMPREVIEW=1 SELFTEST=1 CONFIGURED=2 launcher-game.sh run measurements` | `FAIL` + `EXIT:1` | dimpreview skipped (precondition identical: only End A (100,64,100) committed, exactly the state the offscreen leg leaves and the dimreset leg expects); dimreset preview/finished cyan 0/0, dimbox pre-click/return/after/twin cyan 0/0/0/0 (`FAIL: SELFTEST: the dimreset draw was skipped …`) — the distincttwin/endfinishedreturn guard precedent |
+
+Vision (all frames opened with `read`; recounts with `count-colours.py`
+on the copied evidence frames reproduce the log counts exactly —
+5342/5090/0 default, 0 selftest):
+`box-dimpreview-endfin-default.png` (954,548 B, sha256 `921d2962…aeca`)
+shows the End platform in the void with the thin cyan finished AABB and
+cyan `6`/`3` labels — the box present **in the End where it was
+finished**; `box-dimpreview-endfintwin-default.png` (1,017,951 B, sha256
+`e1a7dc85…59d5`) is the **same End platform/stand/camera** (its chat
+naming the −99.5,1,−98.5 Nether teleport and the repeated
+−102.5,3,−94.5 End teleports) with **no box at all** — the floating NB
+stone and the platform are there, the cyan AABB is gone. The selftest
+twin frame (997,876 B, sha256 `214ac787…0778`) is the same scene with
+neither box. Logs and frames:
+`../_shared/evidence/measurements/endfinishedtwin/`
+(`e2e-endfintwin-{default,selftest,skip-selftest}.log`, `sdk-*.log`,
+both dimpreview PNG decuples plus the twin frame).
+
+**Ladder (pin `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`, via
+`build-slot.sh`):** `cargo +1.99.1 test --locked --offline` **48
+passed**; clippy `-D warnings` exit 0; `cargo fmt --check` (both
+sources) exit 0; `cargo horizon-mod check` exit 0 (198 items, made
+for 11cd443, native + wasm32 legs); `check measurements.hmod` exit
+0 (0.2.7, sha above); `fits … --build 11cd443…` exit 0
+(`11cd443  made for`); two package builds, byte-identical to the
+file on disk. `BUILD_LOCAL` was unset for test/clippy/fmt and all
+three e2e legs (forwarded); it was set scoped to the package
+`build`/`check`/`fits` steps only, with
+`HORIZON_SDK_BASE=ports/_shared/sdk/11cd443/channel`.
+
+The pre-existing empty `repin-11cd443/e2e-recipe-selftest.log` was
+regenerated genuinely this slice (`RECIPE_SELFTEST=1` →
+`FAIL`/`EXIT:1`, correct layout crafted `tape_measure x1`).
+
+Gates: `check-slice.py measurements --strict` exit 0;
+`check-e2e-logs.py measurements --strict` exit 0 (logs=84, ok=84 —
+the three new endfintwin logs plus the recipe regen).
+
+### Coverage
+
+| Family | Status |
+|---|---|
+| Dimension-change session reset (server + client mirror) | `tested` — dimreset slice (0.2.6) |
+| Finished box drawn only in its own dimension — between teleport and first click | `tested` — dimbox slice (0.2.7) |
+| Unfinished preview drawn only in its own dimension — between teleport and first click | `tested` — dimpreview slice (evidence-only, 0.2.7) |
+| Unfinished preview **returns** on teleport back to its own dimension (gate is draw-only) | `tested` — returntrip slice (evidence-only, 0.2.7) |
+| Finished box **returns** on teleport back to its own dimension (gate is draw-only for finished boxes) | `tested` — finishedreturn slice (evidence-only, 0.2.7) |
+| Finished box does **not** return after an intervening click in another dimension (the click retagged/cleared it) | `tested` — finishedtwin slice (evidence-only, 0.2.7) |
+| Unfinished preview does **not** return after an intervening click in another dimension (the click retagged/cleared it) | `tested` — previewtwin slice (evidence-only, 0.2.7) |
+| Unfinished preview does not return after an intervening click at **distinct coordinates** (A≠target, so zero-length cannot explain the 0) | `tested` — distincttwin slice (evidence-only, 0.2.7) |
+| Unfinished **End-tagged** preview **returns on re-entry to the End** after a no-click Nether sojourn (the symmetric returntrip, End-tagged) | `tested` — endreentry slice (evidence-only, 0.2.7) |
+| **End-tagged finished** box **returns on re-entry to the End** after a no-click Nether sojourn (the symmetric finishedreturn, End-tagged) | `tested` — endfinishedreturn slice (evidence-only, 0.2.7) |
+| **End-tagged finished** box does **not** return after an intervening **Nether** click (the symmetric finishedtwin, End-tagged) | `tested` — this slice (evidence-only, 0.2.7 unchanged): End finished control cyan 5342 (finished NA→NB in the End, centre aim, no click) → no-click End re-entry cyan **5090** (the contrast, same stand) → intervening Nether click at NA (−100,1,−100) → fresh `Point A: -100 1 -100` → End re-entry (dimension `minecraft:the_end` asserted, End NA/NB stones read back as stone **before** the aim — sequenced after the no-click re-entry and before the restore removes the platform — centre aim, **no click on the re-entry aim**, bar the Nether `Point A: -100 1 -100`) cyan **exactly 0**, every other saturated family 0; restore sneak-click reads `No measurement to clear` (post-twin dimension-clearing pop) then restarts `Point A: 100 64 100`; `SELFTEST=1` every frame 0 (`FAIL`/`EXIT:1`), plus the `MEASUREMENTS_SKIP_DIMPREVIEW=1` guard selftest reaching the dimreset/dimbox branch (`FAIL`/`EXIT:1`, precondition identical) |
+
+No changelog entry: the package is unchanged (evidence-only slice; see the
+2026-11-21 ruling in `AGENTS.md`). Version stays 0.2.7.
+
+## Next slice
+
+The dimension-gate matrix is now complete for the two tags this
+campaign has exercised (Nether- and End-tagged, unfinished and
+finished, return and twin each), but the third vanilla tag is
+unproven: an **Overworld-tagged finished** box has only ever been
+drawn in its own dimension (the allnegative leg finishes
+YA (−100,−60,−100) → YB (−105,−58,−105) in the Overworld and reads
+its RED finished frame there; it never teleports away and back).
+Assertion (evidence-only; no `src/` change expected): in a new
+Overworld leg under `CONFIGURED=2` on the allnegative arena, finish
+YA→YB (`Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`), take the control
+frame from the proven stand (−102.5,−60,−94.5 aimed at the box
+centre, no click): RED **≥ 40** same run (allnegative slice measured
+1666 there); teleport to the End at the same coords (dimension
+asserted `minecraft:the_end`, a stand stone read back first) and aim
+the centre **without clicking**: RED and cyan **exactly 0**; teleport
+**back** to the Overworld stand (dimension asserted, YA/YB read back
+before the aim) and aim the centre **without clicking**: RED **≥ 40**
+again, comparable to the control (return); then click in the **End**
+at distinct coords for a fresh `Point A:` and teleport back to the
+Overworld stand, aim the centre **without clicking**: RED **exactly
+0** (the intervening click retagged/cleared it — the twin); then
+restore explicitly (sneak-clear, restart `Point A: 100 64 100`).
+`SELFTEST=1` every frame 0 (`FAIL`/`EXIT:1`). Logic tier.
+(Separately, the manifest description still says the original
+"reports as text instead", superseded in 0.2.3 — left for the
+publishing slice, as every slice since has recorded.)
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+## Slice — Overworld-tagged finished box return + twin matrix (evidence-only, 2026-12-12, SDK 11cd443)
+
+Proves the endfinishedtwin slice's `## Next slice` gap in game: an
+Overworld-tagged **finished** box draws only in its own dimension,
+returns on teleport back, and does not return after an intervening
+click in another dimension. In the allnegative Overworld arena, after
+finishing YA (−100,−60,−100) → YB (−105,−58,−105)
+(`Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`), the control frame from the
+proven stand (−102.5,−60,−94.5 landed, aimed at the centre
+[−102.0,−58.5,−102.0], **no click**) read RED **1885**; teleporting to
+the End at the same XZ (dimension asserted `minecraft:the_end`, End
+EMA/stand/floor stones read back as stone **before** the aim, aimed at
+the actual centre, **no click**) read RED and cyan **exactly 0**, every
+other saturated family 0, brown 0; teleporting **back** to the
+Overworld stand (dimension asserted `minecraft:overworld`, YA/YB read
+back as stone **before** the aim, centre aim, **no click**) read RED
+**2378** — comparable to the control; then the matrix's **only click**,
+in the End at EMA (−100,1,−100) for a fresh `Point A: -100 1 -100`
+(dimension asserted, EMA stone read back), followed by Overworld
+re-entry (dimension asserted, YA/YB read back, centre aim, **no click
+on the re-entry aim**) read RED **exactly 0**, every other saturated
+family 0, brown 0. The click-time dimension reset (`apply_click`,
+`src/lib.rs:102-107`) retagged/cleared the Overworld-tagged finished
+session to an unfinished End one on both halves, and `draws_in`
+(`src/lib.rs:62-64`, `:281-283`) gated the draw in the End while
+keeping the session for the no-click return. **No `src/` or package
+byte changed**: `measurements.hmod` **0.2.7**, **35,767 B**, sha256
+`e7041d0ea2541b368a5cc852f1fcd47200398cb600c0537f104152dea11a8581`
+(before and after, recomputed on disk; two fresh package builds
+reproduce it byte-identically). Only `tools/e2e.sh` (the allnegative
+leg's new overworldfinished matrix, not packaged) changed. Version
+stays 0.2.7. Nothing was published.
+
+**Expected counts (stated before playing, in the harness echo and
+comments).** Overworld finished control (same run, finished YA→YB in
+the Overworld, stand −102.5,−60,−94.5 aimed at the centre, no click):
+RED **≥ 40** — measured 1885 (the allnegative finished frame this run
+measured 1774 from the identical stand). End away (same XZ on a built
+End floor, dimension asserted `minecraft:the_end`, aim at the actual
+centre, **no click on the aim**): RED and cyan **exactly 0**, every
+other saturated family 0. Overworld return (dimension asserted,
+YA/YB read back, centre aim, **no click**): RED **≥ 40** comparable —
+measured 2378. Twin re-entry (after the intervening End click, same
+stand read back, centre aim, **no click on the re-entry aim**): RED
+**exactly 0**, every other saturated family 0 — Stays ≥ 40 anywhere
+here is a defect, asserted by name (`OVERWORLD-FINISHED CONTROL
+MISSING`, `OVERWORLD-FINISHED BOX DREW IN THE END`,
+`OVERWORLD-FINISHED BOX DID NOT RETURN`, `OVERWORLD-FINISHED BOX
+REDREW AFTER THE INTERVENING CLICK`: TDD fix + bump). None measured.
+Bars: twin End click `Point A: -100 1 -100` (parsed, asserted);
+control/away/return aims the finish `Distance: 7.3 …` or empty
+(60-tick overlay expired — measured empty on all three); twin aim
+the End `Point A: -100 1 -100` or empty — never the finish
+`Distance:` on the twin aim.
+
+**Deviation, stated (End `min_y`).** The brief's literal "same coords"
+stand (y=−60) cannot exist in the End: its `min_y` is 0 at this pin
+(`dimension_type.rs:227`; the negative-Y slice measured setblocks
+below 0 not holding and the player falling out of the world). The
+away frame therefore stands at the **same XZ** on a built End floor
+(`fill` stone −111..−94 at y=0, EMA stone at (−100,1,−100) read back
+with the stand-under and floor stones before the aim) and aims at the
+**actual** centre [−102.0,−58.5,−102.0] from ≈61 blocks above it. This
+stays fail-capable: an ungated box would still draw there
+(`WorldDepth::ThroughWalls`, and past 48 blocks the width-10 far
+width applies), so RED exactly 0 in the End discriminates the gate.
+The twin click likewise lands on EMA (−100,1,−100) — YA's XZ in the
+End at a legal y — rather than the literal YA coords.
+
+**Sequencing vs restore (stated in the harness).** The matrix runs
+**after** the allnegative finished frame and **before** that leg's
+restore removes YA/YB, so YA/YB are read back before every Overworld
+aim; the twin's intervening End click is sequenced **after** the
+no-click return frame, so the return contrast stands earlier in the
+same run (clicking earlier would destroy the finished session the
+return measures). The restore then runs explicitly — teleport to the
+Overworld YA stand, sneak-click YA, remove YB/YA and the End away
+platform (EMA stone and built floor), restart `Point A: 100 64 100` —
+with its clear bar adapted to the post-twin state and stated in the
+harness: the twin's End click already retagged/cleared the finished
+box, and this sneak-click's click-time dimension change clears the
+End-tagged unfinished A before the pop, so it reads
+`No measurement to clear` (asserted, measured), not
+`Measurement cleared`.
+
+**Harness.** The allnegative leg gained the matrix between its
+finished-frame counts and its SELFTEST/default verdicts (so the leg's
+own SELFTEST branch asserts all six frames < 40 if reached): a
+control capture re-reading YA/YB/floor at the proven finished stand,
+the End away capture (polled dimension entry, built floor + EMA,
+read-backs polled after teleporting onto the floor), the no-click
+return (polled dimension entry, YA/YB read back), the twin End click
+at EMA (dimension asserted, EMA read back by poll), and the twin
+re-entry (polled dimension entry, YA/YB read back) — every capture
+with the bounded pose retry (re-aim + short wait, ≤6 captures, final
+frame asserted with unchanged thresholds; none needed — first
+captures brown=0).
+
+| Leg | Command | Result | Parsed frames |
+|---|---|---|---|
+| default | `CONFIGURED=2 launcher-game.sh run measurements` | `PASS` + `EXIT:0` | preview (aim YB, no click): RED **1700**; finished (clicked YB): RED **1774**; **Overworld control** (dimension `minecraft:overworld` asserted, YA/YB/floor read back stone before aim, stand −102.5,−60,−94.5 aimed at centre [−102.0,−58.5,−102.0], **no click**, bar empty): RED **1885**, every other saturated family 0, brown 0; **End away** (dimension `minecraft:the_end` asserted, EMA/stand/floor read back stone before aim, same XZ on built End floor aimed at the actual centre, **no click on the aim**, bar empty): RED **0 exactly**, cyan **0 exactly**, every other saturated family 0, brown 0; **no-click Overworld return** (dimension asserted, YA/YB/floor read back before aim, centre aim, **no click**, bar empty): RED **2378**, every other saturated family 0, brown 0; **twin End click** (dimension asserted, EMA (−100,1,−100) read back stone, click EMA): bar **`Point A: -100 1 -100`**; **twin Overworld re-entry** (dimension asserted, YA/YB/floor read back before aim, centre aim, **no click on the re-entry aim**, bar empty): RED **exactly 0**, every other saturated family 0, brown 0; restore bars `No measurement to clear` (post-twin adapted clear) → `Point A: 100 64 100`, YB/YA and the End away platform removed; same run re-proves dimpreview (preview cyan 1094, End aim 0, return 1624, endfin control 3748 / Nether 0 / re-entry 4909, endfintwin 0), dimreset (preview cyan 1246, finished cyan 1354), dimbox (pre-click 0, return 2807, after-click 0, twin 0), nether and every prior leg, far-width (mid 478 at 44.2 blocks vs far 1308 at 52.1 blocks, > 1.5×), plus the carried recipe (3 gray wool / 1 iron ingot / 2 yellow wool consumed, grid empty) |
+| inverted | `SELFTEST=1 CONFIGURED=2 launcher-game.sh run measurements` | `FAIL` + `EXIT:1` | dimpreview every frame cyan **0** (`FAIL: SELFTEST: the dimpreview draw was skipped and no frame carried CYAN …`) — the leg's own SELFTEST exit pre-empts the allnegative branch, as in every slice since dimpreview was inserted first |
+| inverted (guard) | `MEASUREMENTS_SKIP_DIMPREVIEW=1 SELFTEST=1 CONFIGURED=2 launcher-game.sh run measurements` | `FAIL` + `EXIT:1` | dimpreview skipped (precondition identical: only End A (100,64,100) committed, exactly the state the offscreen leg leaves and the dimreset leg expects); dimreset preview/finished cyan 0/0, dimbox pre-click/return/after/twin cyan 0/0/0/0 (`FAIL: SELFTEST: the dimreset draw was skipped …`) — the endfinishedtwin guard precedent |
+
+Vision (all frames opened with `read`; the copied evidence frames
+recount exactly with `count-colours.py` — 1885/0/2378/0 default):
+`box-overworldfinished-control-default.png` (329,774 B, sha256
+`6ca93ae7…7582`) shows the dark sealed Overworld cavity with the thin
+RED finished AABB and RED `6`/`6`/`3` labels, crosshair at the centre
+— the box present **in the Overworld where it was finished**;
+`box-overworldfinished-end-default.png` (139,606 B, sha256
+`5c187fce…c55c8e`) looks steeply down at the built End stone floor
+(chat naming the 324-block fill, the EMA setblock and the
+−102.5,2,−94.5 teleport) with **no box at all**;
+`box-overworldfinished-return-default.png` (155,436 B, sha256
+`97697b26…40c4`) is the same Overworld cavity/stand/camera as the
+control (chat naming the End sojourn then the −102.5,−58 return
+teleport) with the RED AABB again; the twin frame
+(`box-overworldfinished-twin-default.png`, 153,123 B, sha256
+`bc50daf5…e466`) is the same cavity/stand/camera (chat naming the
+−99.5,1,−98.5 End click stand) with **no box at all**. The selftest
+exit-leg frames (`box-dimpreview-preview-selftest.png`,
+`box-dimpreview-endfintwin-selftest.png`) are the same scenes/cameras
+with neither cyan box. Logs and frames:
+`../_shared/evidence/measurements/overworldfinished/`
+(`e2e-overworldfinished-{default,selftest,skip-selftest}.log`,
+`sdk-*.log`, the four overworldfinished PNGs plus the run's
+allnegative pair).
+
+**Ladder (pin `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`, via
+`build-slot.sh`):** `cargo +1.99.1 test --locked --offline` **48
+passed**; clippy `-D warnings` exit 0; `cargo fmt --check` (both
+sources) exit 0; `cargo horizon-mod check` exit 0 (198 items, made
+for 11cd443, native + wasm32 legs); `check measurements.hmod` exit
+0 (0.2.7, sha above); `fits … --build 11cd443…` exit 0
+(`11cd443  made for`); two package builds, byte-identical to the
+file on disk. `BUILD_LOCAL` was unset for test/clippy/fmt and all
+three e2e legs (forwarded); it was set scoped to the package
+`build`/`check`/`fits` steps only, with
+`HORIZON_SDK_BASE=ports/_shared/sdk/11cd443/channel`.
+
+The pre-existing empty `repin-11cd443/e2e-recipe-selftest.log` was
+regenerated genuinely this slice (`RECIPE_SELFTEST=1` →
+`FAIL`/`EXIT:1`, correct layout crafted `tape_measure x1`).
+
+Gates: `check-slice.py measurements --strict` exit 0;
+`check-e2e-logs.py measurements --strict` exit 0.
+
+### Coverage
+
+| Family | Status |
+|---|---|
+| Dimension-change session reset (server + client mirror) | `tested` — dimreset slice (0.2.6) |
+| Finished box drawn only in its own dimension — between teleport and first click | `tested` — dimbox slice (0.2.7) |
+| Unfinished preview drawn only in its own dimension — between teleport and first click | `tested` — dimpreview slice (evidence-only, 0.2.7) |
+| Unfinished preview **returns** on teleport back to its own dimension (gate is draw-only) | `tested` — returntrip slice (evidence-only, 0.2.7) |
+| Finished box **returns** on teleport back to its own dimension (gate is draw-only for finished boxes) | `tested` — finishedreturn slice (evidence-only, 0.2.7) |
+| Finished box does **not** return after an intervening click in another dimension (the click retagged/cleared it) | `tested` — finishedtwin slice (evidence-only, 0.2.7) |
+| Unfinished preview does **not** return after an intervening click in another dimension (the click retagged/cleared it) | `tested` — previewtwin slice (evidence-only, 0.2.7) |
+| Unfinished preview does not return after an intervening click at **distinct coordinates** (A≠target, so zero-length cannot explain the 0) | `tested` — distincttwin slice (evidence-only, 0.2.7) |
+| Unfinished **End-tagged** preview **returns on re-entry to the End** after a no-click Nether sojourn (the symmetric returntrip, End-tagged) | `tested` — endreentry slice (evidence-only, 0.2.7) |
+| **End-tagged finished** box **returns on re-entry to the End** after a no-click Nether sojourn (the symmetric finishedreturn, End-tagged) | `tested` — endfinishedreturn slice (evidence-only, 0.2.7) |
+| **End-tagged finished** box does **not** return after an intervening **Nether** click (the symmetric finishedtwin, End-tagged) | `tested` — endfinishedtwin slice (evidence-only, 0.2.7) |
+| **Overworld-tagged finished** box draws in its own dimension, is gated in the End, **returns** on no-click Overworld re-entry, and does **not** return after an intervening **End** click (the third-tag finished cell — this slice) | `tested` — this slice (evidence-only, 0.2.7 unchanged): Overworld control RED 1885 (finished YA→YB in the Overworld, centre aim, no click) → End away RED/cyan **exactly 0** (same XZ on a built End floor — the literal y=−60 stand cannot exist in the End, `min_y` 0 — aimed at the actual centre, no click) → no-click Overworld return RED **2378** (the contrast, same stand, YA/YB read back) → intervening End click at EMA (−100,1,−100) → fresh `Point A: -100 1 -100` → Overworld re-entry (dimension asserted, YA/YB read back, centre aim, **no click on the re-entry aim**) RED **exactly 0**, every other saturated family 0; the matrix ran before the restore removed YA/YB, whose adapted sneak-clear reads `No measurement to clear`; `SELFTEST=1` every frame 0 at the exit legs (`FAIL`/`EXIT:1`), plus the `MEASUREMENTS_SKIP_DIMPREVIEW=1` guard |
+
+No changelog entry: the package is unchanged (evidence-only slice; see the
+2026-11-21 ruling in `AGENTS.md`). Version stays 0.2.7.
+
+## Next slice
+
+The finished-box row of the dimension matrix is now complete for all
+three vanilla tags (Nether-, End- and Overworld-tagged, return and
+twin each), but the **Overworld-tagged unfinished preview** is the
+one cell never teleported: the allnegative leg's preview (YA committed,
+aim at YB without clicking, RED frame in the Overworld) has only ever
+been drawn in its own dimension. Assertion (evidence-only; no `src/`
+change expected): in the allnegative leg under `CONFIGURED=2`, before
+clicking YB to finish, aim at YB's centre **without clicking** from
+the proven preview stand (control: RED **≥ 40**, bar only
+`Point A: -100 -60 -100`); teleport to the End at the same XZ on the
+built End floor from this slice (dimension asserted
+`minecraft:the_end`, EMA/stand/floor read back) and aim at the actual
+YB centre [−105,−57.5,−105] **without clicking**: RED and cyan
+**exactly 0**; teleport **back** to the Overworld preview stand
+(dimension asserted, YA/YB read back) and aim at YB **without
+clicking**: RED **≥ 40** again, comparable to the preview control
+(return), bar still only `Point A: -100 -60 -100`; then click in the
+**End** at EMA (−100,1,−100) for a fresh `Point A:` and teleport back
+to the Overworld preview stand, aim at YB **without clicking**: RED
+**exactly 0** (the twin); then click YB to finish as today. The
+matrix must run **before** the finished-frame clicks and the restore
+removal, with YA/YB read back before every aim, and the state
+restored for the finished leg stated in the harness. `SELFTEST=1`
+every frame 0 (`FAIL`/`EXIT:1`). Logic tier. (Separately, the manifest
+description still says the original "reports as text instead",
+superseded in 0.2.3 — left for the publishing slice, as every slice
+since has recorded.)
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+## Slice — Overworld-tagged unfinished preview return + twin matrix (evidence-only, 2026-12-12, SDK 11cd443)
+
+Proves the overworldfinished slice's `## Next slice` gap in game: an
+**Overworld-tagged unfinished preview** (only YA (−100,−60,−100)
+committed, aiming at YB (−105,−58,−105) without clicking) draws RED
+in its own dimension, is gated to exactly 0 in the End, returns on
+no-click Overworld re-entry, and does not return after an intervening
+End click. The same-run control (the allnegative preview frame:
+preview stand (−104.5,−59,−100.5) aimed at YB, **no click**, bar only
+`Point A: -100 -60 -100`) read RED **1739**; the End away frame
+(dimension asserted `minecraft:the_end`, End EMA/stand/floor read
+back, aim at the actual YB centre [−105,−57.5,−105], **no click**) read
+RED and cyan **exactly 0**; the no-click Overworld return (dimension
+asserted `minecraft:overworld`, YA/YB read back, aim YB, **no click**)
+read RED **1907**; and after the matrix's only intervening click — in
+the End at EMA (−100,1,−100), fresh `Point A: -100 1 -100` — the
+Overworld twin frame (dimension asserted, YA/YB read back, aim YB,
+**no click**) read RED **exactly 0**. The click-time dimension reset
+(`apply_click`, `src/lib.rs:102-116`) retagged/cleared the
+Overworld-tagged unfinished session, and `draws_in`
+(`src/lib.rs:62-64`, `:281-283`) gated the draw in the End while
+keeping the session for the return. **No `src/` or package byte
+changed**: `measurements.hmod` **0.2.7**, **35,767 B**, sha256
+`e7041d0ea2541b368a5cc852f1fcd47200398cb600c0537f104152dea11a8581`
+(before and after, recomputed on disk; two fresh package builds
+reproduce it byte-identically). Only `tools/e2e.sh` (the allnegative
+leg's new overworldpreview matrix, not packaged) changed. Version
+stays 0.2.7. Nothing was published.
+
+**Expected counts (stated before playing, in the harness echo and
+comments).** Preview control (same run, only YA committed in the
+Overworld, aim YB, no click): RED **≥ 40**, bar only
+`Point A: -100 -60 -100` (never a Distance) — measured 1739. End away
+(same XZ on a built End floor, dimension asserted, EMA/stand/floor
+read back before the aim, aim at the actual YB centre, **no click on
+the aim**): RED and cyan **exactly 0**, every other saturated family
+0 — stays ≥ 40 is a defect (asserted by name,
+`OVERWORLD-PREVIEW DREW IN THE END`). None measured. Overworld return
+(same preview stand back in the Overworld, dimension asserted, YA/YB
+read back before the aim, aim YB, **no click**): RED **≥ 40**
+comparable — measured 1907 (asserted by name,
+`OVERWORLD-PREVIEW DID NOT RETURN` if < 40). Twin re-entry (after the
+intervening End click at EMA, same stand read back, aim YB, **no click
+on the re-entry aim**): RED **exactly 0**, every other saturated
+family 0 (asserted by name, `OVERWORLD-PREVIEW REDREW AFTER THE
+INTERVENING CLICK` if > 0). None measured. Bars measured: control
+only `Point A: -100 -60 -100`; End away aim empty (60-tick overlay
+expired); return aim empty; twin End click `Point A: -100 1 -100`;
+twin aim `Point A: -100 1 -100` — never a `Distance:` on any aim.
+
+**Deviation, stated (End `min_y`).** As in the overworldfinished
+slice, the brief's literal same-coords stand (y=−58/−60) cannot exist
+in the End: its `min_y` is 0 at this pin (`dimension_type.rs:227`).
+The away frame therefore stands at the **same XZ** on a built End
+floor (`fill` stone −111..−94 at y=0, EMA stone at (−100,1,−100) read
+back with the stand-under and floor stones before the aim) and aims
+at the **actual** YB centre [−105,−57.5,−105] from ≈61 blocks above
+it. This stays fail-capable: an ungated preview would still draw
+there (`WorldDepth::ThroughWalls`, and past 48 blocks the width-10
+far width applies), so RED exactly 0 in the End discriminates the
+gate. The twin click likewise lands on EMA (−100,1,−100) — YA's XZ in
+the End at a legal y — rather than the literal YA coords.
+
+**Sequencing vs finish/restore (stated in the harness).** The matrix
+runs **after** the allnegative preview frame (which is its control —
+same session, same stand/aim, bar asserted there) and **before** the
+YB finish click and the restore removal, so YA/YB stand exactly as
+built and are read back before every Overworld aim; the twin's
+intervening End click is sequenced **after** the no-click return
+frame, so the return contrast stands earlier in the same run. The
+twin click retags/clears the unfinished YA session on both halves, so
+the finished leg's unfinished state is restored explicitly by
+re-committing YA in the Overworld (fresh `Point A: -100 -60 -100`
+asserted — this click-time dimension change clears the End-tagged
+unfinished EMA before starting clean) before clicking YB to finish
+exactly as before (`Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)` asserted).
+The finished frame and the overworldfinished matrix that follows run
+unchanged on that restored state; the restore then runs as before.
+
+**Harness.** The allnegative leg gained the matrix between its
+preview-frame pose retry and its YB finish click: the End away
+capture (polled dimension entry, built floor + EMA, read-backs polled
+after teleporting onto the floor), the no-click return to the preview
+stand (polled entry, YA/YB read back, `looking-at` pos
+`[-105,-58,-105]` asserted), the twin End click at EMA (polled entry,
+dimension asserted, EMA read back by poll), the twin frame (polled
+entry, YA/YB read back, looking-at asserted), and the
+restore-for-finish YA re-commit above — every capture with the
+bounded pose retry (re-aim + short wait, ≤6 captures, final frame
+asserted with unchanged thresholds; none needed — first captures
+brown=0). PNG variables are `OVERWORLDPREVIEW_*` (never another leg's
+names); the control frame is the run's allnegative preview capture.
+
+| Leg | Command | Result | Parsed frames |
+|---|---|---|---|
+| default | `CONFIGURED=2 launcher-game.sh run measurements` | `PASS` + `EXIT:0` | **preview control** (aim YB, no click, bar only `Point A: -100 -60 -100`): RED **1739**, every other saturated family 0, brown 0; **End away** (dimension `minecraft:the_end` asserted, EMA/stand/floor read back stone before aim, same XZ on built End floor aimed at the actual YB centre [−105,−57.5,−105], **no click on the aim**, bar empty): RED **0 exactly**, cyan **0 exactly**, every other saturated family 0, brown 0; **no-click Overworld return** (dimension asserted, YA/YB/floor read back before aim, crosshair on YB `[-105,-58,-105]`, **no click**, bar empty): RED **1907**, every other saturated family 0, brown 0; **twin End click** (dimension asserted, EMA (−100,1,−100) read back stone, click EMA): bar **`Point A: -100 1 -100`**; **twin Overworld frame** (dimension asserted, YA/YB/floor read back before aim, crosshair on YB, **no click on the re-entry aim**, bar `Point A: -100 1 -100`): RED **exactly 0**, every other saturated family 0, brown 0; restore-for-finish re-commit bar `Point A: -100 -60 -100`; then YB finish `Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`, finished RED **1793**; same run re-proves dimpreview (preview cyan 1094, End aim 0, return 1990, endfin control 3748 / Nether 0 / re-entry 5000, endfintwin 0), dimreset (preview cyan 1294, finished cyan 1201), dimbox (pre-click 0, return 2928, after-click 0, twin 0), nether (cyan 1022/1186), the overworldfinished matrix (control RED 2900, End away 0, return 2215, twin 0), far-width and every prior leg, plus the carried recipe (3 gray wool / 1 iron ingot / 2 yellow wool consumed, grid empty) |
+| inverted | `SELFTEST=1 CONFIGURED=2 launcher-game.sh run measurements` | `FAIL` + `EXIT:1` | dimpreview every frame cyan **0** (`FAIL: SELFTEST: the dimpreview draw was skipped and no frame carried CYAN …`) — the exit leg's own verdict pre-empts the allnegative branch, as in every slice since dimpreview was inserted first |
+| inverted (guard) | `MEASUREMENTS_SKIP_DIMPREVIEW=1 SELFTEST=1 CONFIGURED=2 launcher-game.sh run measurements` | `FAIL` + `EXIT:1` | dimpreview skipped (precondition identical: only End A (100,64,100) committed, exactly the state the offscreen leg leaves and the dimreset leg expects); dimreset preview/finished cyan 0/0, dimbox pre-click/return/after/twin cyan 0/0/0/0 (`FAIL: SELFTEST: the dimreset draw was skipped …`) — the overworldfinished guard precedent |
+
+Vision (all frames opened with `read`; the copied evidence frames
+recount exactly with `count-colours.py` — 1739/0/1907/0 default):
+`box-allnegative-preview-default.png` (213,550 B, sha256
+`f0bcf4e8…ffab`) shows the dark sealed Overworld cavity with thin RED
+preview edges running back from the crosshair on YB's stone and a red
+`6` label, the fading `Point A: -100 -60 -100` bar behind the chat
+band — the preview present **in the Overworld where YA was
+committed** (this frame is the matrix control);
+`box-overworldpreview-end-default.png` (178,912 B, sha256
+`ef294da4…86d0`) looks steeply down at the built End stone floor
+(chat naming the 324-block fill, the −100,1,−100 EMA setblock and the
+−102.5,2,−94.5 teleport) with **no box at all**;
+`box-overworldpreview-return-default.png` (124,807 B, sha256
+`8b51a014…498b7`) is the same cavity/stand/camera as the control
+(chat naming the End sojourn then the −104.5,−59,−100.5 return
+teleport) with the RED preview edges and `6` label again; the twin
+frame (`box-overworldpreview-twin-default.png`, 118,803 B, sha256
+`c1022610…b5cb8`) is the same cavity/stand/camera (chat naming the
+−99.5,1,−98.5 End click stand, fading `Point A: -100 1 -100` bar)
+with **no box at all**. The selftest exit-leg frame
+(`box-dimpreview-preview-selftest.png`, 381,029 B) is the sealed
+Nether cavity with the crosshair on NB's stone and neither cyan box.
+Logs and frames:
+`../_shared/evidence/measurements/overworldpreview/`
+(`e2e-overworldpreview-{default,selftest,skip-selftest}.log`,
+`sdk-*.log`, the three overworldpreview PNGs plus the run's
+allnegative pair and dimpreview/dimreset selftest frames). No
+attempt was discarded — the default run was green first time.
+
+**Ladder (pin `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`, via
+`build-slot.sh`):** `cargo +1.99.1 test --locked --offline` **48
+passed**; clippy `-D warnings` exit 0; `cargo fmt --check` (both
+sources) exit 0; `cargo horizon-mod check` exit 0 (198 items, made
+for 11cd443, native + wasm32 legs); `check measurements.hmod` exit 0
+(0.2.7, sha above); `fits … --build 11cd443…` exit 0 (`11cd443 made
+for`); two package builds, byte-identical to the file on disk.
+`BUILD_LOCAL` was unset for test/clippy/fmt and all three e2e legs
+(forwarded); it was set scoped to the package `build`/`check`/`fits`
+steps only, with
+`HORIZON_SDK_BASE=ports/_shared/sdk/11cd443/channel`. The
+pre-existing empty `repin-11cd443/e2e-recipe-selftest.log` was
+regenerated genuinely this slice (`RECIPE_SELFTEST=1` →
+`FAIL`/`EXIT:1`, correct layout crafted `tape_measure x1`).
+
+Gates: `check-slice.py measurements --strict` exit 0;
+`check-e2e-logs.py measurements --strict` exit 0.
+
+### Coverage
+
+| Family | Status |
+|---|---|
+| Dimension-change session reset (server + client mirror) | `tested` — dimreset slice (0.2.6) |
+| Finished box drawn only in its own dimension — between teleport and first click | `tested` — dimbox slice (0.2.7) |
+| Unfinished preview drawn only in its own dimension — between teleport and first click | `tested` — dimpreview slice (evidence-only, 0.2.7) |
+| Unfinished preview **returns** on teleport back to its own dimension (gate is draw-only) | `tested` — returntrip slice (evidence-only, 0.2.7) |
+| Finished box **returns** on teleport back to its own dimension (gate is draw-only for finished boxes) | `tested` — finishedreturn slice (evidence-only, 0.2.7) |
+| Finished box does **not** return after an intervening click in another dimension (the click retagged/cleared it) | `tested` — finishedtwin slice (evidence-only, 0.2.7) |
+| Unfinished preview does **not** return after an intervening click in another dimension (the click retagged/cleared it) | `tested` — previewtwin slice (evidence-only, 0.2.7) |
+| Unfinished preview does not return after an intervening click at **distinct coordinates** (A≠target, so zero-length cannot explain the 0) | `tested` — distincttwin slice (evidence-only, 0.2.7) |
+| Unfinished **End-tagged** preview **returns on re-entry to the End** after a no-click Nether sojourn (the symmetric returntrip, End-tagged) | `tested` — endreentry slice (evidence-only, 0.2.7) |
+| **End-tagged finished** box **returns on re-entry to the End** after a no-click Nether sojourn (the symmetric finishedreturn, End-tagged) | `tested` — endfinishedreturn slice (evidence-only, 0.2.7) |
+| **End-tagged finished** box does **not** return after an intervening **Nether** click (the symmetric finishedtwin, End-tagged) | `tested` — endfinishedtwin slice (evidence-only, 0.2.7) |
+| **Overworld-tagged finished** box draws in its own dimension, is gated in the End, **returns** on no-click Overworld re-entry, and does **not** return after an intervening **End** click (the third-tag finished cell) | `tested` — overworldfinished slice (evidence-only, 0.2.7) |
+| **Overworld-tagged unfinished preview** draws in its own dimension, is gated in the End, **returns** on no-click Overworld re-entry, and does **not** return after an intervening **End** click (the third-tag unfinished cell — this slice) | `tested` — this slice (evidence-only, 0.2.7 unchanged): preview control RED 1739 (only YA committed, aim YB, no click, bar only `Point A: -100 -60 -100`) → End away RED/cyan **exactly 0** (same XZ on a built End floor — the literal y=−60 stand cannot exist in the End, `min_y` 0 — aimed at the actual YB centre, no click) → no-click Overworld return RED **1907** (same preview stand, YA/YB read back, aim YB, no click) → intervening End click at EMA (−100,1,−100) → fresh `Point A: -100 1 -100` → Overworld twin frame (dimension asserted, YA/YB read back, aim YB, **no click on the re-entry aim**) RED **exactly 0**, every other saturated family 0; YA then explicitly re-committed in the Overworld to restore the finished leg (`Point A: -100 -60 -100`), YB clicked to finish (`Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`), finished RED 1793; `SELFTEST=1` every frame 0 at the exit legs (`FAIL`/`EXIT:1`), plus the `MEASUREMENTS_SKIP_DIMPREVIEW=1` guard. **Dimension matrix complete as framed: every vanilla tag (Nether, End, Overworld) × kind (unfinished preview, finished box) now has own-dimension draw, away-0, no-click-return and post-intervening-click-0 frames** — one directional variant remains (the End-tagged unfinished twin, next slice) |
+
+No changelog entry: the package is unchanged (evidence-only slice; see the
+2026-11-21 ruling in `AGENTS.md`). Version stays 0.2.7.
+
+## Next slice
+
+The matrix is complete as framed (every tag × kind cell has
+own-dimension draw, away-0, no-click-return and post-click-0), but one
+**directional variant** is unproven: the **End-tagged unfinished
+preview twin**. The distincttwin slice proved an End-tagged preview
+reads cyan 0 in the Nether (away), and endreentry proved it returns
+to the End with no click (cyan 1509–2029) — but nothing proves it
+stays gone in the End after an *intervening Nether click* retags the
+session (the previewtwin/finishedtwin pattern, End-tagged). Assertion
+(evidence-only; no `src/` change expected): in the dimpreview leg
+under `CONFIGURED=2`, after the endreentry frame — teleport to the
+Nether NA click stand (−99.5,1,−98.5, dimension asserted
+`minecraft:the_nether`, Nether NA stone read back), click NA for a
+fresh `Point A: -100 1 -100`, teleport **back** to the End preview
+stand (−104.5,2,−100.5, dimension asserted `minecraft:the_end`, End
+NA/NB stones read back before the aim), aim the End NB stone
+(−105,3,−105) **without clicking**: cyan must be **exactly 0**
+(contrast the endreentry no-click return, cyan 1509–2029 from this
+identical stand); then restore explicitly (sneak-clear the
+Nether-tagged fresh A where it stands or adapt the endfin pre-clear
+bar to the post-twin state — stated in the harness — restart
+`Point A: 100 64 100`, remove the End platform). `SELFTEST=1` every
 frame 0 (`FAIL`/`EXIT:1`). Logic tier. (Separately, the manifest
 description still says the original "reports as text instead",
 superseded in 0.2.3 — left for the publishing slice, as every slice
 since has recorded.)
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+## Slice — End-tagged unfinished preview does not return after the intervening Nether click: the End preview twin (evidence-only, 2026-12-13, SDK 11cd443)
+
+Proves the overworldpreview slice's `## Next slice` gap in game: the
+last directional variant of the unfinished-preview matrix. After the
+endreentry frame (End-tagged unfinished A at NA's coords kept across
+a no-click Nether sojourn, aim End NB, cyan **1696** this run —
+inside the 1509–2029 prior range, from the identical
+(−104.5,2,−100.5) stand), teleporting to the Nether NA click stand
+(−99.5,1,−98.5, dimension asserted `minecraft:the_nether`, Nether NA
+stone read back as stone) and clicking NA (−100,1,−100) read a fresh
+`Point A: -100 1 -100` — the click-time dimension reset
+(`apply_click`, `src/lib.rs:102-116`) retagging/clearing the
+End-tagged unfinished session to an unfinished Nether one on both
+halves. Teleporting **back** to the identical End preview stand
+(dimension asserted `minecraft:the_end`, End NA/NB/stand/floor stones
+read back as stone **before** the aim, crosshair on the End NB stone
+(−105,3,−105), **no click on the re-entry aim**, bar the Nether
+`Point A: -100 1 -100`) read cyan **exactly 0**, every other saturated
+family 0, brown 0 — contrast the no-click endreentry return, cyan
+1696, from this identical stand measured just before in the same run.
+**No `src/` or package byte changed**: `measurements.hmod` **0.2.7**,
+**35,767 B**, sha256
+`e7041d0ea2541b368a5cc852f1fcd47200398cb600c0537f104152dea11a8581`
+(recomputed on disk before and after; two fresh package builds
+reproduce it byte-identically). Only `tools/e2e.sh` (the dimpreview
+leg's new cycle after the endreentry frame, not packaged) changed.
+Version stays 0.2.7. Nothing was published.
+
+**Expected counts (stated before playing, in the harness echo and
+comments).** End re-entry (same run, no click since the End NA click,
+aim End NB): cyan **≥ 40** — measured 1696 (1509–2029 in prior
+slices). Twin Nether click at NA (−100,1,−100): fresh
+`Point A: -100 1 -100` bar, parsed and asserted. Twin End re-entry
+after that click (dimension asserted `minecraft:the_end`, End
+NA/NB/stand/floor read back as stone **before** the aim, aim End NB,
+**no click on the re-entry aim**): cyan **exactly 0**, every other
+saturated family **0** (brown < 40 pose threshold; measured brown=0)
+— contrast the no-click re-entry ≥ 40 (1696) from the identical
+stand measured just before in the same run. Stays ≥ 40 is a defect
+(the intervening click did not retag/clear), asserted by name
+(`END-PREVIEW REDREW AFTER THE INTERVENING CLICK`: TDD fix + bump).
+None measured. Bars: End NA click `Point A: -100 1 -100`; in-End aim
+that string (read it); distinct return aim empty (60-tick expiry);
+endreentry aim empty (read empty); twin Nether click
+`Point A: -100 1 -100`; twin aim that string (read it) — never a
+`Distance:` on either aim.
+
+**Sequencing vs restore (stated in the harness).** The twin leg runs
+**after** the endreentry no-click re-entry frame (so its ≥ 40
+contrast stands earlier in the same run; inserting the intervening
+click any earlier would destroy the End-tagged session the re-entry
+measures) and **before** the endfinishedreturn cycle. The restore is
+explicit and adapted to the post-twin state, stated in the harness:
+the endfin pre-clear sneak-clicks the End NA stone, whose click-time
+dimension change clears the twin's Nether-tagged fresh A before the
+pop, so it reads `No measurement to clear` (asserted, measured) —
+then End NA is clicked fresh for the finished cycle. The final
+restore (after the endfintwin cycle) is unchanged in shape: sneak-pop
+reading `No measurement to clear`, restart `Point A: 100 64 100`,
+remove the End platform including the NA and stand stones.
+
+**Harness.** The dimpreview leg gained the twin as a new cycle
+immediately after the endreentry frame's pose-retry captures (so the
+returntrip, previewtwin, distincttwin, endreentry proofs stand
+unchanged earlier in the same run): teleport to the Nether NA stand
+(polled dimension entry, NA stone read back by poll), click NA,
+teleport back to the End preview stand (polled dimension entry,
+NA/NB/stand/floor read back by poll), aim the End NB stone **without
+clicking** (`looking-at` pos `[-105,3,-105]` asserted, dimension
+asserted, bounded pose retry; none needed in the green run — first
+capture brown=0). The frame is parsed and asserted in both branches:
+default requires endreentry ≥ 40 (named, predecessor leg), twin
+exactly 0 with every other saturated family exactly 0; SELFTEST
+requires every frame < 40. No discarded attempt: the default run was
+green first time. (The prior spawn of this slice had already written
+this harness cycle and run the test/clippy ladder before dying; those
+logs were replaced by fresh re-runs of the same ladder this run.)
+
+| Leg | Command | Result | Parsed frames |
+|---|---|---|---|
+| default | `CONFIGURED=2 launcher-game.sh run measurements` | `PASS` + `EXIT:0` | preview control (Nether, aim NB, no click): cyan **1105**; End aim cyan **0**; no-click returntrip return cyan **2329**; NB click `Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`; previewtwin post-click return cyan **0 exactly** (bar `Point A: -105 3 -105`); distinct in-End control cyan **1621**; distinct post-click return cyan **0 exactly** (bar empty, A≠NB); **endreentry** (dimension `minecraft:the_end` asserted, NA/NB read back before the aim, no click, bar empty) cyan **1696**; **twin Nether click** (dimension `minecraft:the_nether` asserted, Nether NA stone read back, click NA (−100,1,−100)): bar `Point A: -100 1 -100`; **endpreviewtwin End re-entry** (teleport back to (−104.5,2,−100.5), dimension `minecraft:the_end` asserted, NA/NB/stand/floor read back stone **before the aim**, crosshair on End NB `[-105,3,-105]`, **no click on the re-entry aim**, bar `Point A: -100 1 -100` read): cyan **exactly 0**, every other saturated family 0, brown 0; adapted endfin pre-clear `No measurement to clear`; **End NA** `Point A: -100 1 -100`; **End NB finish** `Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`; **End finished control** cyan **4545**; **endfin Nether centre aim** cyan **0 exactly**; **no-click End re-entry** cyan **5085**; **endfintwin End re-entry** cyan **exactly 0** (bar empty); restore bar `No measurement to clear` → `Point A: 100 64 100`; same run re-proves dimreset (preview cyan 1246, finished cyan 1201), dimbox (pre-click 0, no-click return 2807, after-click 0, post-click twin 0), nether (cyan 1025/1186) and every prior leg plus the carried recipe (3/1/2 consumed, grid empty) |
+| inverted | `SELFTEST=1 CONFIGURED=2 launcher-game.sh run measurements` | `FAIL` + `EXIT:1` | preview control cyan **0**; End aim cyan **0**; no-click return cyan **0**; twin cyan **0**; distinct End control cyan **0**; distinct return cyan **0**; End re-entry cyan **0**; End-preview twin re-entry cyan **0**; End finished control cyan **0**; End-finished Nether centre aim cyan **0**; End-finished re-entry cyan **0**; End-finished twin re-entry cyan **0**, every other saturated family < 40 in all twelve frames (twin frame brown=3, < 40) (`FAIL: SELFTEST: the dimpreview draw was skipped and no frame carried CYAN …`) |
+| inverted (guard) | `MEASUREMENTS_SKIP_DIMPREVIEW=1 SELFTEST=1 CONFIGURED=2 launcher-game.sh run measurements` | `FAIL` + `EXIT:1` | dimpreview skipped (precondition identical: only End A (100,64,100) committed, exactly the state the offscreen leg leaves and the dimreset leg expects); dimreset preview/finished cyan 0/0, dimbox pre-click/return/after/twin cyan 0/0/0/0 (`FAIL: SELFTEST: the dimreset draw was skipped …`) — the endfinishedtwin guard precedent |
+
+Vision (all 24 frames opened with `read`; recounts with
+`count-colours.py` on the copied evidence frames reproduce the log
+counts exactly — 1696/0 default, 0 selftest):
+`box-dimpreview-endreentry-default.png` (893,676 B, sha256
+`a7984405…33802`) shows the End platform in the void with the NB
+stone centre-screen, crosshair on it and the thin cyan preview edges
+and a cyan `6` label **back**;
+`box-dimpreview-endpreviewtwin-default.png` (897,010 B, `dba96145…8a8`)
+is the **same End platform/stand/camera** (its chat naming the
+−99.5,1,−98.5 Nether teleport between the repeated −104.5,2,−100.5
+End teleports) with **no box at all** — the larger NB stone and the
+platform are there, the cyan AABB is gone.
+`box-dimpreview-distinct-end-default.png` (883,396 B, `e76317e3…96d`)
+shows the same End platform with the cyan preview and `6` label
+present (the in-End control);
+`box-dimpreview-distinct-default.png` (378,965 B, `32715fee…cc`) is
+the sealed Nether cavity/stand with **no box at all**; the preview
+(385,978 B) and return (402,429 B) defaults likewise show the cyan
+preview present. All twelve selftest frames (endreentry 900,849 B;
+endpreviewtwin 900,377 B, sha256 `b7ee8572…c6`) are the same
+scenes/cameras with neither box. Logs and frames:
+`../_shared/evidence/measurements/endpreviewtwin/`
+(`e2e-endpreviewtwin-{default,selftest,skip-selftest}.log`,
+`sdk-*.log`, both dimpreview PNG duodecets — twelve frames a leg).
+
+**Ladder (pin `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`, via
+`build-slot.sh`):** `cargo +1.99.1 test --locked --offline` **48
+passed**; clippy `-D warnings` exit 0; `cargo fmt --check` (both
+sources) exit 0; `cargo horizon-mod check` exit 0 (198 items, made
+for 11cd443, native + wasm32 legs); `check measurements.hmod` exit
+0 (0.2.7, sha above); `fits … --build 11cd443…` exit 0
+(`11cd443 made for`); two package builds, byte-identical to the
+file on disk. `BUILD_LOCAL` was unset for test/clippy/fmt and all
+three e2e legs (forwarded); it was set scoped to the package
+`build`/`check`/`fits` steps only, with
+`HORIZON_SDK_BASE=ports/_shared/sdk/11cd443/channel`.
+
+The pre-existing empty `repin-11cd443/e2e-recipe-selftest.log` was
+regenerated genuinely this slice (`RECIPE_SELFTEST=1` →
+`FAIL`/`EXIT:1`, correct layout crafted `tape_measure x1`).
+
+Gates: `check-slice.py measurements --strict` exit 0;
+`check-e2e-logs.py measurements --strict` exit 0 (after the recipe
+regen).
+
+### Coverage
+
+| Family | Status |
+|---|---|
+| Dimension-change session reset (server + client mirror) | `tested` — dimreset slice (0.2.6) |
+| Finished box drawn only in its own dimension — between teleport and first click | `tested` — dimbox slice (0.2.7) |
+| Unfinished preview drawn only in its own dimension — between teleport and first click | `tested` — dimpreview slice (evidence-only, 0.2.7) |
+| Unfinished preview **returns** on teleport back to its own dimension (gate is draw-only) | `tested` — returntrip slice (evidence-only, 0.2.7) |
+| Finished box **returns** on teleport back to its own dimension (gate is draw-only for finished boxes) | `tested` — finishedreturn slice (evidence-only, 0.2.7) |
+| Finished box does **not** return after an intervening click in another dimension (the click retagged/cleared it) | `tested` — finishedtwin slice (evidence-only, 0.2.7) |
+| Unfinished preview does **not** return after an intervening click in another dimension (the click retagged/cleared it) | `tested` — previewtwin slice (evidence-only, 0.2.7) |
+| Unfinished preview does not return after an intervening click at **distinct coordinates** (A≠target, so zero-length cannot explain the 0) | `tested` — distincttwin slice (evidence-only, 0.2.7) |
+| Unfinished **End-tagged** preview **returns on re-entry to the End** after a no-click Nether sojourn (the symmetric returntrip, End-tagged) | `tested` — endreentry slice (evidence-only, 0.2.7) |
+| **End-tagged finished** box **returns on re-entry to the End** after a no-click Nether sojourn (the symmetric finishedreturn, End-tagged) | `tested` — endfinishedreturn slice (evidence-only, 0.2.7) |
+| **End-tagged finished** box does **not** return after an intervening **Nether** click (the symmetric finishedtwin, End-tagged) | `tested` — endfinishedtwin slice (evidence-only, 0.2.7) |
+| **Overworld-tagged finished** box draws in its own dimension, is gated in the End, **returns** on no-click Overworld re-entry, and does **not** return after an intervening **End** click (the third-tag finished cell) | `tested` — overworldfinished slice (evidence-only, 0.2.7) |
+| **Overworld-tagged unfinished preview** draws in its own dimension, is gated in the End, **returns** on no-click Overworld re-entry, and does **not** return after an intervening **End** click (the third-tag unfinished cell) | `tested` — overworldpreview slice (evidence-only, 0.2.7) |
+| **End-tagged unfinished preview** does **not** return after an intervening **Nether** click (the symmetric previewtwin, End-tagged, distinct coords) | `tested` — this slice (evidence-only, 0.2.7 unchanged): same-run no-click End re-entry cyan **1696** (aim End NB, no click) → intervening Nether click at NA (−100,1,−100) → fresh `Point A: -100 1 -100` → End re-entry (dimension `minecraft:the_end` asserted, End NA/NB stones read back as stone **before** the aim — sequenced after the no-click re-entry and before the endfinishedreturn cycle — crosshair on End NB, **no click on the re-entry aim**, bar `Point A: -100 1 -100`) cyan **exactly 0**, every other saturated family 0; adapted restore clear `No measurement to clear`; `SELFTEST=1` every frame 0 (`FAIL`/`EXIT:1`), plus the `MEASUREMENTS_SKIP_DIMPREVIEW=1` guard selftest reaching the dimreset/dimbox branch (`FAIL`/`EXIT:1`, precondition identical). **Matrix complete: every tag (Nether, End, Overworld) × kind (unfinished, finished) × outcome (own-dimension draw, away-0, no-click-return, post-intervening-click-0) now has a frame, including this directional End-tagged unfinished twin** |
+
+No changelog entry: the package is unchanged (evidence-only slice; see the
+2026-11-21 ruling in `AGENTS.md`). Version stays 0.2.7.
+
+## Next slice
+
+The dimension matrix is complete (every tag × kind cell, return and
+twin each, including the End-tagged unfinished directional twin
+proven above), so the remaining recorded item is the **publishing
+slice's manifest-description rewrite**: the package description still
+says the original "reports as text instead", superseded when the
+drawn box landed in 0.2.3 and carried as a known item by every slice
+since. Assertion (bytes change, so a new version — 0.2.8 expected; no
+behaviour change): rewrite the `description` in `horizon-mod.toml`
+to state the drawn AABB + axis labels and the action-bar readout as
+they ship, rebuild the package twice byte-identically, `check` +
+`fits` at pin `11cd443`, then prove in game under `CONFIGURED=2` that
+the shipped binary is unchanged in behaviour — default leg
+`PASS`/`EXIT:0` (drawn yellow box present in the default-config
+frame, recipe crafted) and `SELFTEST=1` `FAIL`/`EXIT:1` (no box), run
+via `ports/tools/launcher-game.sh run measurements` with
+`BUILD_LOCAL` unset. Logic tier (package text only). (If the
+maintainer prefers no new version for text alone, the rewrite rides
+the next behaviour slice instead — state which in that brief.)
+
+Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices
+
+## Slice — manifest description rewrite (0.2.8, 2026-12-13, SDK 11cd443)
+
+Text-only publishing slice: the stale `description` in
+`horizon-mod.toml` (unchanged since 0.2.3, still claiming the drawn
+box is "reported as text instead") is rewritten to state the shipped
+behaviour, and the version bumps to **0.2.8**. **No `src/` or content
+byte changed** (`src/lib.rs` sha256
+`28734fe7b10c24f96263793474c55f8f8bf52d2e3034cc87edf702c8d344b995` and
+`src/runtime.rs` sha256
+`6e8c00e9d470d0d4e7f334633aeea98d2d432ce636e069fa4502286d19a56b7e`
+before and after, recomputed on disk); `id`, `name` and every other
+manifest field are untouched. Package **0.2.8**, **35,992 B**, sha256
+`f040b5e187433043ff6602dd0f3d0ab9ca96b775f06b9f89f532e521c26954a6`
+(was 0.2.7 **35,767 B** `e7041d0ea2541b368a5cc852f1fcd47200398cb600c0537f104152dea11a8581`):
+the byte difference is the manifest text alone (verified by the two
+byte-identical rebuilds below from the unchanged tree).
+
+**New description** (derived from the proven behaviour above, not
+from the old text): tape measure points A then B by right-click; a
+live box preview follows the crosshair from A before the second
+click; the finished measurement is drawn in the world as a box
+between the two points with per-axis size labels; the action bar
+reports the Euclidean distance with the per-axis deltas;
+shift-right-click removes the latest measurement; a box is drawn
+only in the dimension where the measurement was taken (a no-click
+teleport back shows it again, a click in another dimension starts a
+new measurement there); the upstream draw settings (line colour,
+text colour, text size, line width, yellow by default) are carried
+in `config/measurements-client.toml`; the recipe is gray wool, an
+iron ingot and yellow wool.
+
+**Ladder (pin `11cd4438f756aa5ed1fb90802dfde0cf7a9e38be`, via
+`build-slot.sh`):** `cargo +1.99.1 test --locked --offline` **48
+passed**, clippy `-D warnings` exit 0 and `cargo fmt --check` (both
+sources) exit 0, all with `BUILD_LOCAL` unset (forwarded); package
+`build` x2, `check` and `fits` with `BUILD_LOCAL=1` scoped to those
+steps only and
+`HORIZON_SDK_BASE=ports/_shared/sdk/11cd443/channel` (the forwarded
+remote `check` lacks the wasm32 target, the recorded reason):
+`cargo horizon-mod check` exit 0 (198 items, made for 11cd443,
+native + wasm32 legs), `check measurements.hmod` exit 0 (0.2.8,
+sha above), `fits ... --build 11cd443...` exit 0 (`11cd443  made
+for`), and the two package builds byte-identical (`cmp` clean,
+`BUILD2_BYTE_IDENTICAL` in `../_shared/evidence/measurements/description/sdk-build.log`).
+`verify-sdk-package.py measurements` exits 1 on one pre-existing
+item only — the builder packs `Cargo.lock` (19 entries, the shape
+this port has shipped since 0.2.0, 0.2.7 included); every other
+check in it passes. Logs:
+`../_shared/evidence/measurements/description/sdk-*.log`.
+
+**In-game proof of unchanged behaviour** (`launcher-game.sh run
+measurements`, `BUILD_LOCAL` unset):
+
+| Leg | Command | Result |
+|---|---|---|
+| configured default | `CONFIGURED=2 ports/tools/launcher-game.sh run measurements` (`--rebuild` on the first attempt so the launcher compiled the 0.2.8 package) | `PASS` + `EXIT:0` on the third attempt — near RANDOM light_blue box 2968 px, and the carried recipe crafted parsed in the same run (result `measurements:tape_measure x1`; 3 gray wool / 1 iron ingot / 2 yellow wool consumed, grid empty, swapped-cell control empty) |
+| inverted | `SELFTEST=1 CONFIGURED=2 ports/tools/launcher-game.sh run measurements` | `FAIL` + `EXIT:1` — `FAIL: SELFTEST: the dimpreview draw was skipped and no frame carried CYAN`, every dimpreview frame cyan 0 |
+| default config | `ports/tools/launcher-game.sh run measurements` | `PASS` + `EXIT:0` on the second attempt — drawn box in the default yellow, finished frame yellow **2379**, preview frame yellow **1189**; recipe crafted parsed as above |
+
+Two harness attempts were discarded as artefacts, kept outside the
+evidence tree: the first two `CONFIGURED=2` runs died on the known
+held-tape brown-pose trap in the negative-Y finished frame
+(`var/migration/measurements-description-attempt{1,2}/`: cyan was
+correct at 2884/2603 but brown counted 100/88 after the 6 bounded
+pose retries), and the first default-config run's finished frame
+caught only yellow=14 (camera artefact; the preview in the same run
+counted 1191,
+`var/migration/measurements-description-attempt3/`). No assertion
+was weakened and no `src/` byte changed; both traps are the
+recorded pose/camera luck of previous slices. The pre-existing
+empty `repin-11cd443/e2e-recipe-selftest.log` was regenerated
+genuinely (`RECIPE_SELFTEST=1` -> `FAIL`/`EXIT:1`, correct layout
+crafted `tape_measure x1`).
+
+Vision (all four copied frames opened with `read`; recounts with
+`count-colours.py` on the copies reproduce the log counts exactly):
+`box-defaultconfig-finished.png` (740,725 B, sha256
+`16a5de72...c5c0`) shows the thin yellow AABB between the two stone
+blocks on the End floor with the tape in hand; the preview frame
+(846,010 B, `66979c1f...c55c`) shows the yellow preview A->C with
+yellow `4`/`1` labels and the crosshair on C, before any second
+click; both selftest frames (`box-selftest-preview.png` sealed
+Nether cavity, `box-selftest-endreentry.png` End platform) show the
+same scenes/cameras with no box at all. Image and parsed counts
+(2379/1189 vs 0/0) agree on every leg. Logs and frames:
+`../_shared/evidence/measurements/description/`.
+
+### Coverage
+
+Unchanged by this slice (no behaviour changed): every family
+carried by the package stands as recorded in the slices above —
+drawn box and live preview (including hide, retarget, vertical,
+diagonal, reversed, mixed-sign, negative-quadrant, negative-Y,
+world-minimum and build-ceiling geometry), the full dimension
+matrix (every tag x kind x outcome cell), the upstream draw config
+(colours incl. RANDOM, text size, both widths and the far switch),
+the action-bar readout with undo, and the carried recipe — each
+`tested` in game with a fail-capable inverted leg. This slice adds
+no family and removes none; it re-proves the shipped binary's
+behaviour is unchanged under the new manifest text.
+
+**Changelog for 0.2.8** (for the publishing append): Rewrite the
+package description to state the shipped behaviour: tape measure
+points A and B, live drawn-box preview and finished box with axis
+labels, action-bar distance readout, cross-dimension draw gating,
+carried draw config and the tape measure recipe. Bump version to
+0.2.8. No code or content change; behaviour re-proven in game
+(CONFIGURED=2 PASS with recipe parsed, SELFTEST=1 FAIL with no box,
+default-config yellow box PASS).
+
+## Next slice
+
+No behaviour family in the jar remains unproven and the dimension
+matrix is complete, so the remaining work named by this slice's gap
+line is the orchestrator's publish append of 0.2.8 to PR #1992
+(not an agent slice). The standing re-verification rule then
+applies: at the next pin move, re-run the ladder (unit/clippy/fmt,
+package build x2 byte-identical, check + fits at the new pin) and
+prove in game under `CONFIGURED=2` that behaviour is unchanged —
+default leg `PASS`/`EXIT:0` (drawn box present, carried recipe
+crafted with 3 gray wool / 1 iron ingot / 2 yellow wool consumed
+and `measurements:tape_measure x1` in the result slot) and
+`SELFTEST=1` `FAIL`/`EXIT:1` (no box), via
+`ports/tools/launcher-game.sh run measurements` with `BUILD_LOCAL`
+unset for the game legs and scoped `BUILD_LOCAL=1` only for the
+package build/check/fits steps. Logic tier. (Separately, the
+pre-existing packed `Cargo.lock` that `verify-sdk-package.py`
+flags is unchanged since 0.2.0 and rides with the package shape
+already on PR #1992; stripping it is a maintainer-side decision,
+not this port's slice.)
 
 Skills: superpowers/using-superpowers,writing-plans,test-driven-development,systematic-debugging,verification-before-completion; BeautifulRust/rust-best-practices

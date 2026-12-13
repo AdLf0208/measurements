@@ -373,8 +373,1398 @@ centre_dist() {
 }
 
 # ---------------------------------------------------------------------------
+# Unfinished preview across dimensions (CONFIGURED=2 only): the dimbox
+# slice's `## Next slice` gap -- `draws_in` gates the whole client session
+# (preview included, `src/lib.rs:281-283`), but every preview frame so far
+# was taken in its point A's dimension. This leg clicks NA (-100,1,-100)
+# in the Nether ONLY, aims at NB (-105,3,-105) without clicking (the
+# preview control: the same CYAN box as the nether/dimreset legs, centre
+# [-102.0,2.5,-102.0], lengths [6,3,6], seed `0x80714ebd07703359` %16 = 9),
+# then teleports to the End at the dimbox coords (-102.5,3,-94.5,
+# dimension asserted `minecraft:the_end`), places and reads back a stone
+# at NB's coords (-105,3,-105) in the End, and aims at it WITHOUT clicking
+# from the same proven stand shape. Expected counts, stated before
+# playing: the Nether preview control must carry CYAN >= 40 (the identical
+# box/frame measured 1105 in the dimreset leg and 1304 in the nether leg
+# of prior runs); an unchecked stale preview is the identical geometry
+# drawn ThroughWalls from the identical stand, so it would carry a
+# comparable >= 40 here -- the fixed port must read CYAN 0 (< 40 asserted,
+# every saturated family < 40) because `player_tick_post` still feeds the
+# End crosshair into the client preview (`src/lib.rs:198-204`) but
+# `submit_custom_geometry` gates the draw on the dimension tag. Clicking
+# the End stone must then read a fresh `Point A: -105 3 -105` (the 0.2.6
+# dimension-change reset at click time). Own sealed Nether arena (the
+# nether/dimreset leg's), built and read back with the dimension asserted
+# from `ctl state` at entry, at the read-backs, before the NA click and
+# in both frames; a small End platform (fill at y=0) carries the NB stone
+# and its stand in the void, read back as stone before the aim. No click
+# or clear happens between the Nether preview and the End aim -- that
+# omission is the leg. Both captures carry the bounded pose retry
+# (re-aim + short wait, <=6 captures, final frame asserted with unchanged
+# thresholds). Return-trip extension (this slice): after the End aim,
+# teleport BACK to the Nether preview stand (-104.5,2,-100.5) with the
+# dimension asserted `minecraft:the_nether`, aim at NB again WITHOUT
+# clicking (looking-at pos [-105,3,-105]) -- CYAN must be >= 40 again,
+# comparable to the same-run preview control from the identical stand
+# (both hundreds in prior runs; the 60-tick action-bar overlay from the
+# NA click has normally expired by the return, so the return bar read
+# is asserted to be the still-only `Point A: -100 1 -100` or empty from
+# that expiry -- never a Distance or a fresh point -- and the NB click
+# then proves continuity exactly). No click or clear happens between
+# the Nether preview, the End aim and the Nether return aim -- that
+# omission is the leg. Then click NB in the Nether for
+# `Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`. Previewtwin extension
+# (this slice): after the NB click a fresh unfinished NA is committed
+# in the Nether (`Point A: -100 1 -100`), the End stone at NB's coords
+# is clicked (`Point A: -105 3 -105` in the End, the dimension-change
+# reset retagging/clearing both halves), and the player teleports back
+# to the identical Nether preview stand (-104.5,2,-100.5, dimension
+# asserted `minecraft:the_nether`) and aims at NB WITHOUT clicking:
+# cyan must be **exactly 0** (every other saturated family 0 too;
+# brown < 40 pose threshold as everywhere) -- contrast the returntrip
+# no-click preview return from the identical stand, cyan 1657-2038
+# (returntrip slice; 2259 in its green run). A redraw after the
+# intervening click is a defect, asserted by name below. This leg runs first under
+# CONFIGURED=2 so its SELFTEST exit is its own verdict; afterwards the
+# fresh End A is sneak-cleared in the End, point A (100,64,100) is
+# restarted in the End and the End platform is removed, restoring
+# exactly the only-End-A state the dimension-reset leg below expects
+# (it teleports to the Nether and clicks NA with no clear). Distincttwin
+# extension (this slice): a third unfinished cycle after the previewtwin
+# frame -- a fresh NA is committed in the Nether, an End stone is placed
+# and read back at NA's coords (-100,1,-100) and clicked in the End for a
+# fresh `Point A: -100 1 -100` (the dimension-change reset), the End NB
+# stone (-105,3,-105) is aimed at WITHOUT clicking (the in-End preview
+# control: the identical CYAN [6,3,6] box, now legitimately drawn in the
+# End, cyan >= 40 expected in the same run), then the player teleports
+# BACK to the Nether preview stand (-104.5,2,-100.5, dimension asserted
+# `minecraft:the_nether`) and aims NB WITHOUT clicking: cyan must be
+# **exactly 0** (every other saturated family 0 too) -- and because the
+# fresh End A (-100,1,-100) != NB (-105,3,-105) (deltas 5,2,5), a
+# zero-length prospective box cannot explain the 0, unlike the
+# previewtwin frame where A sat at NB's own coords. Contrast the same-run
+# preview control cyan >= 40 and the no-click returntrip return (1645 in
+# the previewtwin slice, cyan 1657-2038 in the returntrip slice) from the
+# identical stand. A redraw here is a defect, asserted by name below.
+# Restore is then explicit: sneak-clear the fresh End A at NA's coords,
+# restart `Point A: 100 64 100`, remove the End platform (NA stone too).
+# Endreentry extension (this slice): a fourth unfinished cycle after
+# the distinct Nether frame -- teleport BACK to the End preview stand
+# (-104.5,2,-100.5, dimension asserted `minecraft:the_end`), read the
+# End NA (-100,1,-100) and NB (-105,3,-105) stones back as stone
+# BEFORE aiming, then aim the End NB stone WITHOUT clicking: cyan
+# must be >= 40 again, comparable to the same-run in-End distinct
+# control (1652 in the distincttwin slice, identical stand/aim) --
+# the End-tagged session was kept across the Nether sojourn, only its
+# draw was gated; contrast the distinct Nether frame's exactly 0 in
+# the same run. No click happens on the re-entry aim (session
+# continuity is the assertion). Sequencing: this leg runs BEFORE the
+# restore below removes the End platform, so NA/NB read back as built;
+# the restore then sneak-clears the fresh End A at NA's coords where
+# it still stands and removes the platform exactly as before.
+# Endfinishedreturn extension (this slice): a finished-box cycle in
+# the End after the endreentry frame (and after the endpreviewtwin
+# cycle below). Its pre-clear sneak-clicks the End NA stone: the
+# session then pending is the twin's fresh unfinished Nether A, which
+# that click's dimension change clears before the pop, so the clear
+# reads `No measurement to clear` (adapted clear bar). Then End NA
+# (-100,1,-100) and End
+# NB (-105,3,-105) are clicked on the existing platform for
+# `Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)`. Expected counts stated
+# before playing: the End finished control frame (stand
+# -102.5,3,-94.5 aimed at the centre [-102.0,2.5,-102.0], the dimbox
+# finished stand) CYAN >= 40 in the same run -- the identical CYAN
+# [6,3,6] box the dimreset leg measured in the Nether from this stand;
+# teleport to the Nether at the same coords (dimension asserted
+# `minecraft:the_nether`, sealed arena standing), aim the centre
+# WITHOUT clicking: CYAN exactly 0, every other saturated family 0
+# (brown < 40 pose threshold); teleport BACK to the End stand
+# (dimension asserted `minecraft:the_end`, End NA/NB stones read back
+# as stone BEFORE the aim), aim the centre WITHOUT clicking: CYAN
+# >= 40 again, comparable to the same-run End finished control. No
+# click happens on the Nether or re-entry aims (continuity is the
+# assertion); bars on those aims are the finish `Distance: 7.3 ...`
+# or expired-empty, never a fresh `Point A:`. Stays 0 on re-entry is
+# a defect (finished session dropped, not merely draw-gated),
+# asserted by name below (`END-FINISHED BOX DID NOT RETURN`: TDD fix
+# + bump). Sequencing vs restore: this leg runs BEFORE the restore
+# below removes the End platform, so NA/NB still stand exactly as
+# built and are read back in the End before the aims; the restore
+# then sneak-clicks the End NA stone, restarts `Point A: 100 64 100`
+# and removes the platform (after the endfinishedtwin cycle below
+# that sneak-click reads `No measurement to clear`, because the
+# intervening Nether click already cleared/retagged the session and
+# the click-time dimension change clears it again before the pop).
+# Endfinishedtwin extension (this slice): the counterfactual twin of
+# the no-click re-entry above, running AFTER that re-entry frame (so
+# its >= 40 contrast stands earlier in the same run) and BEFORE the
+# restore removes the End platform. Teleport to the Nether NA click
+# stand (-99.5,1,-98.5, dimension asserted `minecraft:the_nether`,
+# Nether NA stone read back), click NA (-100,1,-100) for a fresh
+# `Point A: -100 1 -100` (the click-time dimension reset retagging
+# the End-tagged finished session to an unfinished Nether one), then
+# teleport BACK to the identical End finished stand (-102.5,3,-94.5,
+# dimension asserted `minecraft:the_end`, End NA/NB stones read back
+# as stone BEFORE the aim) and aim the centre [-102.0,2.5,-102.0]
+# WITHOUT clicking: CYAN must be **exactly 0** (every other saturated
+# family 0; brown < 40 pose threshold), bar the Nether
+# `Point A: -100 1 -100` or expired-empty, never the finish
+# `Distance: 7.3 ...` -- contrast the same-run End finished control
+# (>= 40) and no-click re-entry (>= 40) from this identical
+# stand/aim. Expected counts stated before playing (echo below):
+# End finished control >= 40 same run; Nether click mints fresh
+# Point A; End re-entry aim exactly 0 every family. A redraw here
+# is a defect (the intervening click did not retag/clear),
+# asserted by name below (`END-FINISHED BOX REDREW AFTER THE
+# INTERVENING CLICK`: TDD fix + bump).
+# Endpreviewtwin extension (this slice): the counterfactual twin of
+# the no-click End re-entry above, running AFTER that re-entry frame
+# (so its >= 40 contrast, cyan 1509-2029 in prior slices, stands
+# earlier in the same run) and BEFORE the endfinishedreturn cycle.
+# Teleport to the Nether NA click stand (-99.5,1,-98.5, dimension
+# asserted `minecraft:the_nether`, Nether NA stone read back), click
+# NA (-100,1,-100) for a fresh `Point A: -100 1 -100` (the click-time
+# dimension reset retagging the End-tagged unfinished session to an
+# unfinished Nether one), then teleport BACK to the identical End
+# preview stand (-104.5,2,-100.5, dimension asserted
+# `minecraft:the_end`, End NA/NB stones read back as stone BEFORE the
+# aim) and aim the End NB stone (-105,3,-105) WITHOUT clicking: CYAN
+# must be **exactly 0** (every other saturated family 0; brown < 40
+# pose threshold), bar the Nether `Point A: -100 1 -100` or
+# expired-empty, never a Distance -- contrast the no-click re-entry
+# >= 40 from this identical stand/aim measured just before in the
+# same run. Expected counts stated before playing (echo below): End
+# re-entry >= 40 same run (1509-2029 in prior slices); Nether click
+# mints fresh Point A; End twin aim exactly 0 every family. A redraw
+# here is a defect (the intervening click did not retag/clear),
+# asserted by name below (`END-PREVIEW REDREW AFTER THE INTERVENING
+# CLICK`: TDD fix + bump). Restore is explicit: the endfin pre-clear
+# below sneak-clicks the End NA stone, whose click-time dimension
+# change clears the Nether-tagged unfinished A before the pop, so
+# that clear reads `No measurement to clear` (adapted clear bar,
+# stated in the harness) before End NA is clicked fresh.
+# (Its PNG variables are DIMPREVIEW_*: never reuse another leg's variable
+# names -- the faraway collision lesson.)
+# `MEASUREMENTS_SKIP_DIMPREVIEW=1` skips this leg (default off): a later
+# leg's SELFTEST branch is otherwise unreachable in a full SELFTEST run,
+# because this leg's SELFTEST exit pre-empts it -- the finishedreturn
+# slice needs the dimbox SELFTEST frame from the second leg. The state
+# this leg restores (only End A committed) is exactly the state the
+# offscreen leg above leaves, so the next leg is unaffected.
+# ---------------------------------------------------------------------------
+if [ "${MEASUREMENTS_SKIP_DIMPREVIEW:-0}" = 1 ]; then
+    echo "dimpreview leg skipped (MEASUREMENTS_SKIP_DIMPREVIEW=1): reaching the dimreset/dimbox SELFTEST branch, which this leg's own SELFTEST exit would otherwise pre-empt; only End A (100,64,100) is committed, exactly the state the dimreset leg expects"
+fi
+if [ "$CONFIGURED" = 2 ] && [ "${MEASUREMENTS_SKIP_DIMPREVIEW:-0}" != 1 ]; then
+    DIMPREVIEW_PREVIEW_PNG=${DIMPREVIEW_PREVIEW_PNG:-$EVIDENCE/box-dimpreview-preview.png}
+    DIMPREVIEW_STALE_PNG=${DIMPREVIEW_STALE_PNG:-$EVIDENCE/box-dimpreview-stale.png}
+    DIMPREVIEW_RETURN_PNG=${DIMPREVIEW_RETURN_PNG:-$EVIDENCE/box-dimpreview-return.png}
+    DIMPREVIEW_TWIN_PNG=${DIMPREVIEW_TWIN_PNG:-$EVIDENCE/box-dimpreview-twin.png}
+    DIMPREVIEW_DISTINCT_END_PNG=${DIMPREVIEW_DISTINCT_END_PNG:-$EVIDENCE/box-dimpreview-distinct-end.png}
+    DIMPREVIEW_DISTINCT_PNG=${DIMPREVIEW_DISTINCT_PNG:-$EVIDENCE/box-dimpreview-distinct.png}
+    DIMPREVIEW_ENDREENTRY_PNG=${DIMPREVIEW_ENDREENTRY_PNG:-$EVIDENCE/box-dimpreview-endreentry.png}
+    DIMPREVIEW_ENDFIN_PNG=${DIMPREVIEW_ENDFIN_PNG:-$EVIDENCE/box-dimpreview-endfin.png}
+    DIMPREVIEW_ENDFIN_NETHER_PNG=${DIMPREVIEW_ENDFIN_NETHER_PNG:-$EVIDENCE/box-dimpreview-endfin-nether.png}
+    DIMPREVIEW_ENDFIN_RETURN_PNG=${DIMPREVIEW_ENDFIN_RETURN_PNG:-$EVIDENCE/box-dimpreview-endfin-return.png}
+    DIMPREVIEW_ENDFINTWIN_PNG=${DIMPREVIEW_ENDFINTWIN_PNG:-$EVIDENCE/box-dimpreview-endfintwin.png}
+    DIMPREVIEW_ENDPREVIEWTWIN_PNG=${DIMPREVIEW_ENDPREVIEWTWIN_PNG:-$EVIDENCE/box-dimpreview-endpreviewtwin.png}
+    echo "== dimpreview leg (first CONFIGURED=2 leg): click NA (-100,1,-100) in the Nether ONLY (fresh Point A, stale 289.8 absent), aim NB (-105,3,-105) without clicking (preview control CYAN >= 40 expected; the identical box/frame measured 1105-1304 in prior runs); teleport to the End at (-102.5,3,-94.5) (dimension asserted the_end), place/read back a stone at NB's coords (-105,3,-105), aim at it without clicking -- CYAN must be 0 (< 40) while an unchecked stale preview would draw >= 40 of the identical CYAN [6,3,6] geometry; then teleport BACK to the Nether stand (-104.5,2,-100.5) (dimension asserted the_nether), aim NB again without clicking -- CYAN must be >= 40 again (same-run comparable to the preview control; return bar still only 'Point A: -100 1 -100' or expired-empty, never Distance/fresh); then click NB in the Nether for 'Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)'; then commit a fresh unfinished NA in the Nether, click the End stone at NB's coords for a fresh 'Point A: -105 3 -105', teleport BACK to the identical Nether stand and aim NB without clicking -- post-click CYAN must be exactly 0 (every other saturated family 0; contrast the no-click returntrip return 1657-2038 from this stand); then a distinct-coords cycle: fresh NA in the Nether, place/read back an End stone at NA coords (-100,1,-100) and click it in the End for a fresh 'Point A: -100 1 -100', aim the End NB stone (-105,3,-105) WITHOUT clicking (in-End preview control CYAN >= 40 expected, same run, identical CYAN box now legitimately drawn in the End), teleport BACK to the Nether stand (dimension asserted the_nether) and aim NB without clicking -- post-click CYAN must be exactly 0 (every other saturated family 0; A=-100,1,-100 != NB=-105,3,-105 so zero-length cannot explain it; contrast the same-run preview control >= 40 and the 1645 no-click returntrip return); then an end-reentry leg BEFORE any restore removal: teleport BACK to the End stand (-104.5,2,-100.5) (dimension asserted the_end, End NA/NB stones read back as stone before aiming), aim the End NB stone WITHOUT clicking -- CYAN must be >= 40 again, comparable to the same-run in-End distinct control, while the distinct Nether frame just before read exactly 0 (expected counts stated before playing: in-End control >= 40, Nether return 0, End re-entry >= 40 comparable to control; no click on the re-entry aim); then an endpreviewtwin leg AFTER that endreentry frame and BEFORE the endfinishedreturn cycle: teleport to the Nether NA click stand (-99.5,1,-98.5, dimension asserted the_nether, Nether NA stone read back) and click NA (-100,1,-100) for a fresh 'Point A: -100 1 -100' (the click-time dimension reset retagging the End-tagged unfinished session), teleport BACK to the identical End preview stand (-104.5,2,-100.5, dimension asserted the_end, End NA/NB stones read back as stone before the aim) and aim the End NB stone (-105,3,-105) WITHOUT clicking -- CYAN must be exactly 0, every other saturated family 0, bar the Nether 'Point A: -100 1 -100' or expired-empty, never a Distance (expected counts stated before playing: no-click End re-entry >= 40 same run, 1509-2029 in prior slices, Nether click mints fresh Point A, End twin aim exactly 0 every family); then an endfinishedreturn leg BEFORE any restore removal: sneak-click the End NA stone to clear the twin's Nether A (click-time dimension change clears it before the pop, reading 'No measurement to clear' -- the adapted clear bar), click End NA then End NB for 'Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)' (End finished control from the -102.5,3,-94.5 stand aimed at the centre [-102.0,2.5,-102.0]: CYAN >= 40 expected same run), teleport to the Nether at the same coords (dimension asserted the_nether) and aim the centre WITHOUT clicking -- CYAN exactly 0, every other saturated family 0 -- then teleport BACK to the End stand (dimension asserted the_end, End NA/NB stones read back as stone before the aim) and aim the centre WITHOUT clicking -- CYAN >= 40 again, comparable to the End finished control (expected counts stated before playing: End finished control >= 40, Nether centre aim exactly 0, End re-entry >= 40 comparable; no click on the Nether/re-entry aims; bars the finish Distance or expired-empty, never a fresh Point A); then an endfinishedtwin leg AFTER that no-click re-entry frame and BEFORE any restore removal: teleport to the Nether NA click stand (-99.5,1,-98.5, dimension asserted the_nether, Nether NA stone read back) and click NA (-100,1,-100) for a fresh 'Point A: -100 1 -100' (the click-time dimension reset retagging the End-tagged finished session), teleport BACK to the End finished stand (-102.5,3,-94.5, dimension asserted the_end, End NA/NB stones read back as stone before the aim) and aim the centre [-102.0,2.5,-102.0] WITHOUT clicking -- CYAN must be exactly 0, every other saturated family 0, bar the Nether 'Point A: -100 1 -100' or expired-empty, never the finish Distance (expected counts stated before playing: End finished control >= 40 same run, Nether click mints fresh Point A, End re-entry aim exactly 0 every family; contrast the no-click re-entry >= 40 from this identical stand measured just before) =="
+    # Enter the Nether first and assert the dimension from `ctl state`,
+    # as the dimreset leg does: the arena must be built (and read back)
+    # in the Nether, and the interim End A is deliberately NOT cleared
+    # before the NA click (the dimension change must drop it).
+    dimpreview_moved=false
+    for _ in $(seq 1 15); do
+        ctl command "execute in minecraft:the_nether run tp @s -100.5 10 -100.5" >/dev/null
+        ctl wait 10
+        if [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_nether" ]; then
+            dimpreview_moved=true; break
+        fi
+    done
+    [ "$dimpreview_moved" = true ] || fail "the player never entered the Nether for the dimpreview leg (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    echo "dimpreview leg dimension asserted after entry: $(ctl state | jq -r '.dimension // "?"')"
+    dimpreview_found=false
+    for _ in $(seq 1 120); do
+        ctl wait 2 >/dev/null
+        if [ "$(ctl block -100 0 -100 | jq -r '.loaded // false')" = true ]; then
+            dimpreview_found=true
+            break
+        fi
+    done
+    [ "$dimpreview_found" = true ] || fail "the dimpreview arena chunk never loaded"
+    ctl command "execute in minecraft:the_nether run fill -111 0 -111 -94 0 -94 minecraft:stone" >/dev/null
+    ctl command "execute in minecraft:the_nether run fill -111 1 -111 -94 7 -94 minecraft:air" >/dev/null
+    ctl command "execute in minecraft:the_nether run setblock -100 1 -100 minecraft:stone" >/dev/null
+    ctl command "execute in minecraft:the_nether run setblock -105 3 -105 minecraft:stone" >/dev/null
+    # Seal the arena in a stone shell so Nether lava/fire outside
+    # cannot flow into the cavity (the nether leg's lesson).
+    ctl command "execute in minecraft:the_nether run fill -111 0 -112 -94 8 -112 minecraft:stone" >/dev/null
+    ctl command "execute in minecraft:the_nether run fill -111 0 -93 -94 8 -93 minecraft:stone" >/dev/null
+    ctl command "execute in minecraft:the_nether run fill -112 0 -111 -112 8 -94 minecraft:stone" >/dev/null
+    ctl command "execute in minecraft:the_nether run fill -93 0 -111 -93 8 -94 minecraft:stone" >/dev/null
+    ctl command "execute in minecraft:the_nether run fill -112 8 -112 -93 8 -93 minecraft:stone" >/dev/null
+    ctl command "execute in minecraft:the_nether run kill @e[type=!player]" >/dev/null
+    ctl wait 6
+    # Teleport onto the built floor now, so the client's y=0 section
+    # syncs before the read-back poll (the negative-Y lesson).
+    ctl command "execute in minecraft:the_nether run tp @s -100.5 2 -100.5" >/dev/null
+    ctl wait 4
+    echo "dimpreview leg dimension asserted at read-backs: $(ctl state | jq -r '.dimension // "?"')"
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_nether" ] \
+        || fail "the player is not in the Nether at the dimpreview-leg read-backs (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    dimpreview_ok=false
+    for _ in $(seq 1 40); do
+        if [ "$(ctl block -100 1 -100 | jq -r '.block')" = "minecraft:stone" ] \
+            && [ "$(ctl block -105 3 -105 | jq -r '.block')" = "minecraft:stone" ] \
+            && [ "$(ctl block -102 0 -102 | jq -r '.block')" = "minecraft:stone" ]; then
+            dimpreview_ok=true; break
+        fi
+        ctl wait 2 >/dev/null
+    done
+    [ "$dimpreview_ok" = true ] || fail "the dimpreview arena blocks never read back as stone (NA=$(ctl block -100 1 -100 | jq -r '.block'), NB=$(ctl block -105 3 -105 | jq -r '.block'), floor=$(ctl block -102 0 -102 | jq -r '.block'))"
+    echo "dimpreview arena read-backs: NA (-100,1,-100)=$(ctl block -100 1 -100 | jq -r '.block'), NB (-105,3,-105)=$(ctl block -105 3 -105 | jq -r '.block'), floor (-102,0,-102)=$(ctl block -102 0 -102 | jq -r '.block')"
+    # Click NA only (dimension asserted from `ctl state` immediately
+    # before): the fresh bar proves the End A was dropped; NB is NOT
+    # clicked in the Nether -- the measurement stays unfinished.
+    ctl command "execute in minecraft:the_nether run tp @s -99.5 1 -98.5" >/dev/null
+    ctl wait 2
+    echo "dimpreview dimension asserted before the NA click: $(ctl state | jq -r '.dimension // "?"')"
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_nether" ] \
+        || fail "the player is not in the Nether before the NA click (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    ctl interact -100 1 -100 south >/dev/null || fail "cannot click block NA (dimpreview leg, only point in the Nether)"
+    ctl wait 3
+    dimpreview_a_bar=$(action_bar)
+    echo "action bar after clicking NA only in the Nether (dimpreview leg): $dimpreview_a_bar"
+    [ "$dimpreview_a_bar" != "Distance: 289.8 blocks (X: 200, Y: 63, Z: 200)" ] \
+        || fail "STALE SESSION: the NA click read '$dimpreview_a_bar', the distance from the stale End A (100,64,100) -- the dimension-change reset is broken and was NOT softened"
+    [ "$dimpreview_a_bar" = "Point A: -100 1 -100" ] \
+        || fail "the dimpreview leg read '$dimpreview_a_bar' after clicking NA, expected a fresh 'Point A: -100 1 -100' (a stale End session would read 'Distance: 289.8 blocks (X: 200, Y: 63, Z: 200)')"
+    # Preview control frame: level stone stand due south of NB, within
+    # reach of its centre, no click. Looking north is the proven
+    # brown-free aim.
+    ctl command "execute in minecraft:the_nether run setblock -105 1 -101 minecraft:stone" >/dev/null
+    ctl wait 2
+    ctl command "execute in minecraft:the_nether run tp @s -104.5 2 -100.5" >/dev/null
+    ctl wait 2
+    ctl look-at -104.5 3.5 -104.5 >/dev/null || fail "cannot aim the crosshair at NB (dimpreview preview-control frame)"
+    ctl wait 4
+    dimpreview_json=$(ctl looking-at 2>/dev/null)
+    dimpreview_pos=$(printf '%s\n' "$dimpreview_json" | jq -c 'if (.block | type) == "object" then (.block.pos // empty) else (.pos // empty) end' | head -n 1)
+    dimpreview_looking=$(printf '%s\n' "$dimpreview_json" | jq -r 'if (.block | type) == "object" then (.block.block // "none") else (.block // "none") end' | head -n 1)
+    echo "dimpreview preview-control frame camera looking at: $dimpreview_looking (pos $dimpreview_pos)"
+    [ "$dimpreview_pos" = "[-105,3,-105]" ] \
+        || fail "the dimpreview preview-control frame's crosshair is on pos '$dimpreview_pos' ($dimpreview_looking), expected [-105,3,-105] (block NB)"
+    dimpreview_pre_bar=$(action_bar)
+    echo "action bar after aiming at NB without clicking (dimpreview leg): $dimpreview_pre_bar"
+    [ "$dimpreview_pre_bar" = "Point A: -100 1 -100" ] \
+        || fail "the dimpreview leg read '$dimpreview_pre_bar' after aiming at NB, expected only 'Point A: -100 1 -100' (no click may commit anything)"
+    rm -f "$DIMPREVIEW_PREVIEW_PNG"
+    ctl screenshot "$DIMPREVIEW_PREVIEW_PNG" >/dev/null || fail "ctl screenshot failed (dimpreview preview-control frame)"
+    [ -s "$DIMPREVIEW_PREVIEW_PNG" ] || fail "no dimpreview preview-control screenshot was written to $DIMPREVIEW_PREVIEW_PNG"
+    echo "dimpreview preview-control screenshot: $DIMPREVIEW_PREVIEW_PNG ($(stat -c %s "$DIMPREVIEW_PREVIEW_PNG") bytes)"
+    # Bounded pose retry (the ceiling slice's lesson): the held tape's bob
+    # pose can put its brown handle in the counted band on one capture.
+    # Re-aim and recapture, at most 6 times; the final frame is asserted
+    # below with unchanged thresholds. The bar was already read above, so
+    # the retries do not affect its window.
+    dimpreview_tries=0
+    while [ "$dimpreview_tries" -lt 6 ]; do
+        dimpreview_now=$(python3 "$PORT/tools/count-colours.py" "$DIMPREVIEW_PREVIEW_PNG") || fail "the dimpreview preview-control PNG could not be parsed (pose retry)"
+        dimpreview_brown_now=$(field brown "$dimpreview_now")
+        [ "$dimpreview_brown_now" -lt 40 ] && break
+        dimpreview_tries=$((dimpreview_tries + 1))
+        echo "dimpreview preview-control frame pose retry $dimpreview_tries: brown=$dimpreview_brown_now in the counted band; re-aiming and recapturing"
+        ctl look-at -104.5 3.5 -104.5 >/dev/null || fail "cannot re-aim the crosshair at NB (dimpreview preview pose retry)"
+        ctl wait 4
+        rm -f "$DIMPREVIEW_PREVIEW_PNG"
+        ctl screenshot "$DIMPREVIEW_PREVIEW_PNG" >/dev/null || fail "ctl screenshot failed (dimpreview preview-control frame, pose retry)"
+        [ -s "$DIMPREVIEW_PREVIEW_PNG" ] || fail "no dimpreview preview-control screenshot was written to $DIMPREVIEW_PREVIEW_PNG (pose retry)"
+        echo "dimpreview preview-control screenshot after pose retry $dimpreview_tries: $DIMPREVIEW_PREVIEW_PNG ($(stat -c %s "$DIMPREVIEW_PREVIEW_PNG") bytes)"
+    done
+    ctl command "execute in minecraft:the_nether run setblock -105 1 -101 minecraft:air" >/dev/null
+    ctl wait 2
+    # Teleport to the End at the dimbox coords -- NO click, NO clear --
+    # assert the dimension, then build the small End platform carrying
+    # a stone at NB's coords (-105,3,-105) and the proven stand stone.
+    # The crosshair then really targets that End stone, so an unchecked
+    # stale preview would be fed the same target and draw here.
+    dimpreview_moved=false
+    for _ in $(seq 1 15); do
+        ctl command "execute in minecraft:the_end run tp @s -102.5 3 -94.5" >/dev/null
+        ctl wait 2
+        if [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_end" ]; then
+            dimpreview_moved=true; break
+        fi
+    done
+    [ "$dimpreview_moved" = true ] || fail "the player never entered the End for the dimpreview leg (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    echo "dimpreview dimension asserted after entry: $(ctl state | jq -r '.dimension // "?"')"
+    ctl command "execute in minecraft:the_end run fill -108 0 -108 -99 0 -99 minecraft:stone" >/dev/null
+    ctl command "execute in minecraft:the_end run setblock -105 3 -105 minecraft:stone" >/dev/null
+    ctl command "execute in minecraft:the_end run setblock -105 1 -101 minecraft:stone" >/dev/null
+    ctl command "execute in minecraft:the_end run kill @e[type=!player]" >/dev/null
+    ctl wait 6
+    # Teleport onto the built platform now, so the client's sections
+    # sync before the read-back poll (the negative-Y lesson).
+    ctl command "execute in minecraft:the_end run tp @s -104.5 1 -100.5" >/dev/null
+    ctl wait 4
+    echo "dimpreview dimension asserted at End read-backs: $(ctl state | jq -r '.dimension // "?"')"
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_end" ] \
+        || fail "the player is not in the End at the dimpreview-leg read-backs (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    dimpreview_ok=false
+    for _ in $(seq 1 40); do
+        if [ "$(ctl block -105 3 -105 | jq -r '.block')" = "minecraft:stone" ] \
+            && [ "$(ctl block -105 1 -101 | jq -r '.block')" = "minecraft:stone" ] \
+            && [ "$(ctl block -102 0 -102 | jq -r '.block')" = "minecraft:stone" ]; then
+            dimpreview_ok=true; break
+        fi
+        ctl wait 2 >/dev/null
+    done
+    [ "$dimpreview_ok" = true ] || fail "the dimpreview End blocks never read back as stone (NB=$(ctl block -105 3 -105 | jq -r '.block'), stand=$(ctl block -105 1 -101 | jq -r '.block'), floor=$(ctl block -102 0 -102 | jq -r '.block'))"
+    echo "dimpreview End read-backs: NB (-105,3,-105)=$(ctl block -105 3 -105 | jq -r '.block'), stand (-105,1,-101)=$(ctl block -105 1 -101 | jq -r '.block'), floor (-102,0,-102)=$(ctl block -102 0 -102 | jq -r '.block')"
+    # Aim at the End NB stone WITHOUT clicking, from the stand stone
+    # (feet y=2 on its top, eye ~3.6 vs NB centre 3.5 -- the same proven
+    # shape as the Nether control just above).
+    ctl command "execute in minecraft:the_end run tp @s -104.5 2 -100.5" >/dev/null
+    ctl wait 2
+    ctl look-at -104.5 3.5 -104.5 >/dev/null || fail "cannot aim the crosshair at the End NB stone (dimpreview stale-preview frame)"
+    ctl wait 4
+    dimpreview_json=$(ctl looking-at 2>/dev/null)
+    dimpreview_pos=$(printf '%s\n' "$dimpreview_json" | jq -c 'if (.block | type) == "object" then (.block.pos // empty) else (.pos // empty) end' | head -n 1)
+    dimpreview_looking=$(printf '%s\n' "$dimpreview_json" | jq -r 'if (.block | type) == "object" then (.block.block // "none") else (.block // "none") end' | head -n 1)
+    echo "dimpreview End aim frame camera looking at: $dimpreview_looking (pos $dimpreview_pos)"
+    [ "$dimpreview_pos" = "[-105,3,-105]" ] \
+        || fail "the dimpreview End aim frame's crosshair is on pos '$dimpreview_pos' ($dimpreview_looking), expected [-105,3,-105] (the End stone at NB's coords)"
+    ctl state | jq -c '{dimension, pos: .player.position, yaw, pitch}'
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_end" ] \
+        || fail "the player is not in the End at the dimpreview aim frame (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    rm -f "$DIMPREVIEW_STALE_PNG"
+    ctl screenshot "$DIMPREVIEW_STALE_PNG" >/dev/null || fail "ctl screenshot failed (dimpreview End aim frame)"
+    [ -s "$DIMPREVIEW_STALE_PNG" ] || fail "no dimpreview End aim screenshot was written to $DIMPREVIEW_STALE_PNG"
+    echo "dimpreview End aim screenshot: $DIMPREVIEW_STALE_PNG ($(stat -c %s "$DIMPREVIEW_STALE_PNG") bytes)"
+    dimpreview_tries=0
+    while [ "$dimpreview_tries" -lt 6 ]; do
+        dimpreview_now=$(python3 "$PORT/tools/count-colours.py" "$DIMPREVIEW_STALE_PNG") || fail "the dimpreview End aim PNG could not be parsed (pose retry)"
+        dimpreview_brown_now=$(field brown "$dimpreview_now")
+        [ "$dimpreview_brown_now" -lt 40 ] && break
+        dimpreview_tries=$((dimpreview_tries + 1))
+        echo "dimpreview End aim frame pose retry $dimpreview_tries: brown=$dimpreview_brown_now in the counted band; re-aiming and recapturing"
+        ctl look-at -104.5 3.5 -104.5 >/dev/null || fail "cannot re-aim the crosshair at the End NB stone (dimpreview pose retry)"
+        ctl wait 4
+        rm -f "$DIMPREVIEW_STALE_PNG"
+        ctl screenshot "$DIMPREVIEW_STALE_PNG" >/dev/null || fail "ctl screenshot failed (dimpreview End aim frame, pose retry)"
+        [ -s "$DIMPREVIEW_STALE_PNG" ] || fail "no dimpreview End aim screenshot was written to $DIMPREVIEW_STALE_PNG (pose retry)"
+        echo "dimpreview End aim screenshot after pose retry $dimpreview_tries: $DIMPREVIEW_STALE_PNG ($(stat -c %s "$DIMPREVIEW_STALE_PNG") bytes)"
+    done
+    # Return trip: teleport BACK to the Nether preview stand -- still
+    # NO click, NO clear -- assert the dimension, restore the proven
+    # stand stone (removed after the preview control), and aim at NB
+    # again. If the cross-dimension gate had dropped the session (not
+    # merely gated its draw), this frame would carry no CYAN; the
+    # pending preview must return because `draws_in` only filters
+    # `submit_custom_geometry` (`src/lib.rs:281-283`).
+    dimpreview_moved=false
+    for _ in $(seq 1 15); do
+        ctl command "execute in minecraft:the_nether run tp @s -104.5 2 -100.5" >/dev/null
+        ctl wait 2
+        if [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_nether" ]; then
+            dimpreview_moved=true; break
+        fi
+    done
+    [ "$dimpreview_moved" = true ] || fail "the player never returned to the Nether for the dimpreview leg (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    echo "dimpreview dimension asserted after return to the Nether: $(ctl state | jq -r '.dimension // "?"')"
+    ctl command "execute in minecraft:the_nether run setblock -105 1 -101 minecraft:stone" >/dev/null
+    ctl wait 2
+    ctl command "execute in minecraft:the_nether run tp @s -104.5 2 -100.5" >/dev/null
+    ctl wait 2
+    ctl look-at -104.5 3.5 -104.5 >/dev/null || fail "cannot aim the crosshair at NB (dimpreview return frame)"
+    ctl wait 4
+    dimpreview_json=$(ctl looking-at 2>/dev/null)
+    dimpreview_pos=$(printf '%s\n' "$dimpreview_json" | jq -c 'if (.block | type) == "object" then (.block.pos // empty) else (.pos // empty) end' | head -n 1)
+    dimpreview_looking=$(printf '%s\n' "$dimpreview_json" | jq -r 'if (.block | type) == "object" then (.block.block // "none") else (.block // "none") end' | head -n 1)
+    echo "dimpreview return frame camera looking at: $dimpreview_looking (pos $dimpreview_pos)"
+    [ "$dimpreview_pos" = "[-105,3,-105]" ] \
+        || fail "the dimpreview return frame's crosshair is on pos '$dimpreview_pos' ($dimpreview_looking), expected [-105,3,-105] (block NB)"
+    ctl state | jq -c '{dimension, pos: .player.position, yaw, pitch}'
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_nether" ] \
+        || fail "the player is not back in the Nether at the dimpreview return frame (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    dimpreview_return_bar=$(action_bar)
+    echo "action bar after returning to the Nether and aiming at NB without clicking (dimpreview leg): $dimpreview_return_bar"
+    # The 60-tick overlay from the NA click has normally expired by the
+    # return (the hide slice's measured trap), so accept the still-only
+    # Point A bar or empty -- but never a Distance (a click committed
+    # something) or a fresh point (the session was restarted). The NB
+    # click below is the exact continuity proof.
+    [ "$dimpreview_return_bar" = "Point A: -100 1 -100" ] || [ -z "$dimpreview_return_bar" ] \
+        || fail "the dimpreview return aim read '$dimpreview_return_bar', expected the still-only 'Point A: -100 1 -100' or empty (60-tick overlay expired) -- a Distance or fresh point would mean something committed in between"
+    rm -f "$DIMPREVIEW_RETURN_PNG"
+    ctl screenshot "$DIMPREVIEW_RETURN_PNG" >/dev/null || fail "ctl screenshot failed (dimpreview return frame)"
+    [ -s "$DIMPREVIEW_RETURN_PNG" ] || fail "no dimpreview return screenshot was written to $DIMPREVIEW_RETURN_PNG"
+    echo "dimpreview return screenshot: $DIMPREVIEW_RETURN_PNG ($(stat -c %s "$DIMPREVIEW_RETURN_PNG") bytes)"
+    dimpreview_tries=0
+    while [ "$dimpreview_tries" -lt 6 ]; do
+        dimpreview_now=$(python3 "$PORT/tools/count-colours.py" "$DIMPREVIEW_RETURN_PNG") || fail "the dimpreview return PNG could not be parsed (pose retry)"
+        dimpreview_brown_now=$(field brown "$dimpreview_now")
+        [ "$dimpreview_brown_now" -lt 40 ] && break
+        dimpreview_tries=$((dimpreview_tries + 1))
+        echo "dimpreview return frame pose retry $dimpreview_tries: brown=$dimpreview_brown_now in the counted band; re-aiming and recapturing"
+        ctl look-at -104.5 3.5 -104.5 >/dev/null || fail "cannot re-aim the crosshair at NB (dimpreview return pose retry)"
+        ctl wait 4
+        rm -f "$DIMPREVIEW_RETURN_PNG"
+        ctl screenshot "$DIMPREVIEW_RETURN_PNG" >/dev/null || fail "ctl screenshot failed (dimpreview return frame, pose retry)"
+        [ -s "$DIMPREVIEW_RETURN_PNG" ] || fail "no dimpreview return screenshot was written to $DIMPREVIEW_RETURN_PNG (pose retry)"
+        echo "dimpreview return screenshot after pose retry $dimpreview_tries: $DIMPREVIEW_RETURN_PNG ($(stat -c %s "$DIMPREVIEW_RETURN_PNG") bytes)"
+    done
+    ctl command "execute in minecraft:the_nether run setblock -105 1 -101 minecraft:air" >/dev/null
+    ctl wait 2
+    # NOW click NB in the Nether: `Distance: 7.3 ...` (not a fresh
+    # Point A) is the exact proof the pending NA session survived the
+    # whole End sojourn with no click or clear in between.
+    ctl command "execute in minecraft:the_nether run tp @s -104.5 1 -103.5" >/dev/null
+    ctl wait 2
+    ctl interact -105 3 -105 south >/dev/null || fail "cannot click block NB (dimpreview leg, finish after return)"
+    ctl wait 3
+    dimpreview_end_bar=$(action_bar)
+    echo "action bar after clicking NB in the Nether following the return (dimpreview leg): $dimpreview_end_bar"
+    [ "$dimpreview_end_bar" = "Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)" ] \
+        || fail "the dimpreview NB click after the return read '$dimpreview_end_bar', expected 'Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)' (a fresh 'Point A: -105 3 -105' would mean the session was lost on the round trip, not merely draw-gated)"
+    # Previewtwin (this slice): start a fresh UNFINISHED measurement in
+    # the Nether, click the End stone at NB's coords, then teleport
+    # back and aim NB without clicking. Expected counts, stated before
+    # playing: preview control cyan >= 40 (above); End aim cyan 0;
+    # no-click returntrip return cyan >= 40 from this stand (1657-2038
+    # in the returntrip slice); post-click twin return cyan exactly
+    # 0 -- the intervening End click retagged/cleared both halves, so
+    # the unfinished Nether preview (and the finished box recorded
+    # beside it) has nothing left to return. A redraw here is a
+    # defect (`PREVIEW REDREW AFTER THE INTERVENING CLICK` below).
+    ctl command "execute in minecraft:the_nether run tp @s -99.5 1 -98.5" >/dev/null
+    ctl wait 2
+    echo "dimpreview dimension asserted before the fresh NA click (previewtwin): $(ctl state | jq -r '.dimension // "?"')"
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_nether" ] \
+        || fail "the player is not in the Nether before the fresh NA click (previewtwin) (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    ctl interact -100 1 -100 south >/dev/null || fail "cannot click block NA (previewtwin, fresh unfinished point in the Nether)"
+    ctl wait 3
+    dimpreview_twin_a_bar=$(action_bar)
+    echo "action bar after clicking NA for a fresh unfinished measurement in the Nether (previewtwin): $dimpreview_twin_a_bar"
+    [ "$dimpreview_twin_a_bar" = "Point A: -100 1 -100" ] \
+        || fail "the previewtwin fresh NA click read '$dimpreview_twin_a_bar', expected 'Point A: -100 1 -100' (a new unfinished measurement must be pending before the End click)"
+    # Teleport to the End (platform from the aim frame above is still
+    # built), assert dimension + NB stone read-back, and click the End
+    # stone at NB's coords from the proven 1.5-south NB click stand.
+    dimpreview_moved=false
+    for _ in $(seq 1 15); do
+        ctl command "execute in minecraft:the_end run tp @s -102.5 3 -94.5" >/dev/null
+        ctl wait 2
+        if [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_end" ]; then
+            dimpreview_moved=true; break
+        fi
+    done
+    [ "$dimpreview_moved" = true ] || fail "the player never entered the End for the previewtwin click (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    echo "dimpreview dimension asserted after entry for the previewtwin click: $(ctl state | jq -r '.dimension // "?"')"
+    ctl command "execute in minecraft:the_end run tp @s -104.5 1 -103.5" >/dev/null
+    ctl wait 2
+    echo "dimpreview End NB stone read-back before the previewtwin click: NB (-105,3,-105)=$(ctl block -105 3 -105 | jq -r '.block')"
+    [ "$(ctl block -105 3 -105 | jq -r '.block')" = "minecraft:stone" ] \
+        || fail "the End stone at NB's coords does not read back as stone before the previewtwin click (block=$(ctl block -105 3 -105 | jq -r '.block'))"
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_end" ] \
+        || fail "the player is not in the End before the previewtwin click (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    ctl interact -105 3 -105 south >/dev/null || fail "cannot click the End stone at NB's coords (previewtwin intervening click)"
+    ctl wait 3
+    dimpreview_twin_click_bar=$(action_bar)
+    echo "action bar after clicking the End stone at NB's coords (previewtwin intervening click): $dimpreview_twin_click_bar"
+    [ "$dimpreview_twin_click_bar" = "Point A: -105 3 -105" ] \
+        || fail "the previewtwin End click read '$dimpreview_twin_click_bar', expected a fresh 'Point A: -105 3 -105' in the End (the dimension-change reset retagging the unfinished Nether session)"
+    # Teleport BACK to the identical Nether preview stand -- NO click
+    # on the return aim -- assert dimension, aim at NB, and capture
+    # the post-click twin frame.
+    dimpreview_moved=false
+    for _ in $(seq 1 15); do
+        ctl command "execute in minecraft:the_nether run tp @s -104.5 2 -100.5" >/dev/null
+        ctl wait 2
+        if [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_nether" ]; then
+            dimpreview_moved=true; break
+        fi
+    done
+    [ "$dimpreview_moved" = true ] || fail "the player never returned to the Nether for the previewtwin frame (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    echo "dimpreview dimension asserted after return for the previewtwin frame: $(ctl state | jq -r '.dimension // "?"')"
+    ctl command "execute in minecraft:the_nether run setblock -105 1 -101 minecraft:stone" >/dev/null
+    ctl wait 2
+    ctl command "execute in minecraft:the_nether run tp @s -104.5 2 -100.5" >/dev/null
+    ctl wait 2
+    ctl look-at -104.5 3.5 -104.5 >/dev/null || fail "cannot aim the crosshair at NB (previewtwin post-click return frame)"
+    ctl wait 4
+    dimpreview_json=$(ctl looking-at 2>/dev/null)
+    dimpreview_pos=$(printf '%s\n' "$dimpreview_json" | jq -c 'if (.block | type) == "object" then (.block.pos // empty) else (.pos // empty) end' | head -n 1)
+    dimpreview_looking=$(printf '%s\n' "$dimpreview_json" | jq -r 'if (.block | type) == "object" then (.block.block // "none") else (.block // "none") end' | head -n 1)
+    echo "dimpreview twin frame camera looking at: $dimpreview_looking (pos $dimpreview_pos)"
+    [ "$dimpreview_pos" = "[-105,3,-105]" ] \
+        || fail "the previewtwin frame's crosshair is on pos '$dimpreview_pos' ($dimpreview_looking), expected [-105,3,-105] (block NB)"
+    ctl state | jq -c '{dimension, pos: .player.position, yaw, pitch}'
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_nether" ] \
+        || fail "the player is not back in the Nether at the previewtwin frame (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    dimpreview_twin_bar=$(action_bar)
+    echo "action bar after the post-click return to the Nether and aiming at NB without clicking (previewtwin): $dimpreview_twin_bar"
+    [ "$dimpreview_twin_bar" = "Point A: -105 3 -105" ] || [ -z "$dimpreview_twin_bar" ] \
+        || fail "the previewtwin return aim read '$dimpreview_twin_bar', expected the End 'Point A: -105 3 -105' or empty (60-tick overlay expired) -- never a Distance (something committed on the return aim)"
+    rm -f "$DIMPREVIEW_TWIN_PNG"
+    ctl screenshot "$DIMPREVIEW_TWIN_PNG" >/dev/null || fail "ctl screenshot failed (previewtwin post-click return frame)"
+    [ -s "$DIMPREVIEW_TWIN_PNG" ] || fail "no previewtwin screenshot was written to $DIMPREVIEW_TWIN_PNG"
+    echo "dimpreview twin screenshot: $DIMPREVIEW_TWIN_PNG ($(stat -c %s "$DIMPREVIEW_TWIN_PNG") bytes)"
+    dimpreview_tries=0
+    while [ "$dimpreview_tries" -lt 6 ]; do
+        dimpreview_now=$(python3 "$PORT/tools/count-colours.py" "$DIMPREVIEW_TWIN_PNG") || fail "the previewtwin PNG could not be parsed (pose retry)"
+        dimpreview_brown_now=$(field brown "$dimpreview_now")
+        [ "$dimpreview_brown_now" -lt 40 ] && break
+        dimpreview_tries=$((dimpreview_tries + 1))
+        echo "dimpreview twin frame pose retry $dimpreview_tries: brown=$dimpreview_brown_now in the counted band; re-aiming and recapturing"
+        ctl look-at -104.5 3.5 -104.5 >/dev/null || fail "cannot re-aim the crosshair at NB (previewtwin pose retry)"
+        ctl wait 4
+        rm -f "$DIMPREVIEW_TWIN_PNG"
+        ctl screenshot "$DIMPREVIEW_TWIN_PNG" >/dev/null || fail "ctl screenshot failed (previewtwin frame, pose retry)"
+        [ -s "$DIMPREVIEW_TWIN_PNG" ] || fail "no previewtwin screenshot was written to $DIMPREVIEW_TWIN_PNG (pose retry)"
+        echo "dimpreview twin screenshot after pose retry $dimpreview_tries: $DIMPREVIEW_TWIN_PNG ($(stat -c %s "$DIMPREVIEW_TWIN_PNG") bytes)"
+    done
+    ctl command "execute in minecraft:the_nether run setblock -105 1 -101 minecraft:air" >/dev/null
+    ctl wait 2
+    # Distincttwin (this slice): a third unfinished cycle with distinct
+    # coordinates. Expected counts, stated before playing: in-End preview
+    # control (fresh End A at NA's coords -100,1,-100, aim End NB
+    # -105,3,-105, no click) CYAN >= 40 -- the identical CYAN [6,3,6] box
+    # (centre [-102.0,2.5,-102.0]) now legitimately drawn in the End;
+    # post-click return to the Nether stand (dimension asserted, aim NB,
+    # no click) CYAN exactly 0, every other saturated family 0 (brown < 40
+    # pose threshold), with A (-100,1,-100) != NB (-105,3,-105) (deltas
+    # 5,2,5) so zero-length cannot explain it -- contrast the same-run
+    # preview control >= 40 and the 1645 no-click returntrip return from
+    # the identical stand. A redraw here is a defect, asserted by name.
+    ctl command "execute in minecraft:the_nether run tp @s -99.5 1 -98.5" >/dev/null
+    ctl wait 2
+    echo "dimpreview dimension asserted before the distinct fresh NA click: $(ctl state | jq -r '.dimension // "?"')"
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_nether" ] \
+        || fail "the player is not in the Nether before the distinct fresh NA click (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    ctl interact -100 1 -100 south >/dev/null || fail "cannot click block NA (distincttwin, fresh unfinished point in the Nether)"
+    ctl wait 3
+    dimpreview_distinct_a_bar=$(action_bar)
+    echo "action bar after clicking NA for a fresh unfinished measurement in the Nether (distincttwin): $dimpreview_distinct_a_bar"
+    [ "$dimpreview_distinct_a_bar" = "Point A: -100 1 -100" ] \
+        || fail "the distincttwin fresh NA click read '$dimpreview_distinct_a_bar', expected 'Point A: -100 1 -100' (a new unfinished measurement must be pending before the End click)"
+    # Teleport to the End (platform from the aim frame above is still
+    # built), place and read back an End stone at NA's coords, and click
+    # it from the proven 1.5-south NA click stand.
+    dimpreview_moved=false
+    for _ in $(seq 1 15); do
+        ctl command "execute in minecraft:the_end run tp @s -102.5 3 -94.5" >/dev/null
+        ctl wait 2
+        if [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_end" ]; then
+            dimpreview_moved=true; break
+        fi
+    done
+    [ "$dimpreview_moved" = true ] || fail "the player never entered the End for the distincttwin click (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    echo "dimpreview dimension asserted after entry for the distincttwin click: $(ctl state | jq -r '.dimension // "?"')"
+    ctl command "execute in minecraft:the_end run setblock -100 1 -100 minecraft:stone" >/dev/null
+    ctl wait 2
+    ctl command "execute in minecraft:the_end run tp @s -104.5 1 -100.5" >/dev/null
+    ctl wait 4
+    echo "dimpreview dimension asserted at distinct End read-backs: $(ctl state | jq -r '.dimension // "?"')"
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_end" ] \
+        || fail "the player is not in the End at the distincttwin read-backs (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    dimpreview_ok=false
+    for _ in $(seq 1 40); do
+        if [ "$(ctl block -100 1 -100 | jq -r '.block')" = "minecraft:stone" ] \
+            && [ "$(ctl block -105 3 -105 | jq -r '.block')" = "minecraft:stone" ] \
+            && [ "$(ctl block -102 0 -102 | jq -r '.block')" = "minecraft:stone" ]; then
+            dimpreview_ok=true; break
+        fi
+        ctl wait 2 >/dev/null
+    done
+    [ "$dimpreview_ok" = true ] || fail "the distincttwin End blocks never read back as stone (NA=$(ctl block -100 1 -100 | jq -r '.block'), NB=$(ctl block -105 3 -105 | jq -r '.block'), floor=$(ctl block -102 0 -102 | jq -r '.block'))"
+    echo "dimpreview distinct End read-backs: NA (-100,1,-100)=$(ctl block -100 1 -100 | jq -r '.block'), NB (-105,3,-105)=$(ctl block -105 3 -105 | jq -r '.block'), floor (-102,0,-102)=$(ctl block -102 0 -102 | jq -r '.block')"
+    ctl command "execute in minecraft:the_end run tp @s -99.5 1 -98.5" >/dev/null
+    ctl wait 2
+    echo "dimpreview End NA stone read-back before the distincttwin click: NA (-100,1,-100)=$(ctl block -100 1 -100 | jq -r '.block')"
+    [ "$(ctl block -100 1 -100 | jq -r '.block')" = "minecraft:stone" ] \
+        || fail "the End stone at NA's coords does not read back as stone before the distincttwin click (block=$(ctl block -100 1 -100 | jq -r '.block'))"
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_end" ] \
+        || fail "the player is not in the End before the distincttwin click (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    ctl interact -100 1 -100 south >/dev/null || fail "cannot click the End stone at NA's coords (distincttwin intervening click)"
+    ctl wait 3
+    dimpreview_distinct_click_bar=$(action_bar)
+    echo "action bar after clicking the End stone at NA's coords (distincttwin intervening click): $dimpreview_distinct_click_bar"
+    [ "$dimpreview_distinct_click_bar" = "Point A: -100 1 -100" ] \
+        || fail "the distincttwin End click read '$dimpreview_distinct_click_bar', expected a fresh 'Point A: -100 1 -100' in the End (a stale same-coords session would read 'Distance: 0.0 blocks (X: 0, Y: 0, Z: 0)') -- the dimension-change reset retagging the unfinished Nether session"
+    # In-End preview control: aim the End NB stone WITHOUT clicking, from
+    # the proven stand stone. The mirror is now tagged to the End with A
+    # at NA's coords, so the identical CYAN NA->NB preview must draw here.
+    ctl command "execute in minecraft:the_end run tp @s -104.5 2 -100.5" >/dev/null
+    ctl wait 2
+    ctl look-at -104.5 3.5 -104.5 >/dev/null || fail "cannot aim the crosshair at the End NB stone (distincttwin in-End preview control frame)"
+    ctl wait 4
+    dimpreview_json=$(ctl looking-at 2>/dev/null)
+    dimpreview_pos=$(printf '%s\n' "$dimpreview_json" | jq -c 'if (.block | type) == "object" then (.block.pos // empty) else (.pos // empty) end' | head -n 1)
+    dimpreview_looking=$(printf '%s\n' "$dimpreview_json" | jq -r 'if (.block | type) == "object" then (.block.block // "none") else (.block // "none") end' | head -n 1)
+    echo "dimpreview distinct End control frame camera looking at: $dimpreview_looking (pos $dimpreview_pos)"
+    [ "$dimpreview_pos" = "[-105,3,-105]" ] \
+        || fail "the distincttwin in-End control frame's crosshair is on pos '$dimpreview_pos' ($dimpreview_looking), expected [-105,3,-105] (the End NB stone)"
+    ctl state | jq -c '{dimension, pos: .player.position, yaw, pitch}'
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_end" ] \
+        || fail "the player is not in the End at the distincttwin in-End control frame (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    dimpreview_distinct_end_bar=$(action_bar)
+    echo "action bar after aiming at the End NB stone without clicking (distincttwin in-End control): $dimpreview_distinct_end_bar"
+    [ "$dimpreview_distinct_end_bar" = "Point A: -100 1 -100" ] || [ -z "$dimpreview_distinct_end_bar" ] \
+        || fail "the distincttwin in-End control aim read '$dimpreview_distinct_end_bar', expected the in-End 'Point A: -100 1 -100' or empty (60-tick overlay expired) -- never a Distance (a click committed something)"
+    rm -f "$DIMPREVIEW_DISTINCT_END_PNG"
+    ctl screenshot "$DIMPREVIEW_DISTINCT_END_PNG" >/dev/null || fail "ctl screenshot failed (distincttwin in-End control frame)"
+    [ -s "$DIMPREVIEW_DISTINCT_END_PNG" ] || fail "no distincttwin in-End control screenshot was written to $DIMPREVIEW_DISTINCT_END_PNG"
+    echo "dimpreview distinct End control screenshot: $DIMPREVIEW_DISTINCT_END_PNG ($(stat -c %s "$DIMPREVIEW_DISTINCT_END_PNG") bytes)"
+    dimpreview_tries=0
+    while [ "$dimpreview_tries" -lt 6 ]; do
+        dimpreview_now=$(python3 "$PORT/tools/count-colours.py" "$DIMPREVIEW_DISTINCT_END_PNG") || fail "the distincttwin in-End control PNG could not be parsed (pose retry)"
+        dimpreview_brown_now=$(field brown "$dimpreview_now")
+        [ "$dimpreview_brown_now" -lt 40 ] && break
+        dimpreview_tries=$((dimpreview_tries + 1))
+        echo "dimpreview distinct End control frame pose retry $dimpreview_tries: brown=$dimpreview_brown_now in the counted band; re-aiming and recapturing"
+        ctl look-at -104.5 3.5 -104.5 >/dev/null || fail "cannot re-aim the crosshair at the End NB stone (distincttwin in-End control pose retry)"
+        ctl wait 4
+        rm -f "$DIMPREVIEW_DISTINCT_END_PNG"
+        ctl screenshot "$DIMPREVIEW_DISTINCT_END_PNG" >/dev/null || fail "ctl screenshot failed (distincttwin in-End control frame, pose retry)"
+        [ -s "$DIMPREVIEW_DISTINCT_END_PNG" ] || fail "no distincttwin in-End control screenshot was written to $DIMPREVIEW_DISTINCT_END_PNG (pose retry)"
+        echo "dimpreview distinct End control screenshot after pose retry $dimpreview_tries: $DIMPREVIEW_DISTINCT_END_PNG ($(stat -c %s "$DIMPREVIEW_DISTINCT_END_PNG") bytes)"
+    done
+    # Teleport BACK to the identical Nether preview stand -- NO click on
+    # the return aim -- assert dimension, aim at NB, and capture the
+    # post-click distinct frame. A (-100,1,-100) != NB (-105,3,-105), so
+    # a zero-length prospective box cannot explain a 0 here.
+    dimpreview_moved=false
+    for _ in $(seq 1 15); do
+        ctl command "execute in minecraft:the_nether run tp @s -104.5 2 -100.5" >/dev/null
+        ctl wait 2
+        if [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_nether" ]; then
+            dimpreview_moved=true; break
+        fi
+    done
+    [ "$dimpreview_moved" = true ] || fail "the player never returned to the Nether for the distincttwin frame (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    echo "dimpreview dimension asserted after return for the distincttwin frame: $(ctl state | jq -r '.dimension // "?"')"
+    ctl command "execute in minecraft:the_nether run setblock -105 1 -101 minecraft:stone" >/dev/null
+    ctl wait 2
+    ctl command "execute in minecraft:the_nether run tp @s -104.5 2 -100.5" >/dev/null
+    ctl wait 2
+    ctl look-at -104.5 3.5 -104.5 >/dev/null || fail "cannot aim the crosshair at NB (distincttwin post-click return frame)"
+    ctl wait 4
+    dimpreview_json=$(ctl looking-at 2>/dev/null)
+    dimpreview_pos=$(printf '%s\n' "$dimpreview_json" | jq -c 'if (.block | type) == "object" then (.block.pos // empty) else (.pos // empty) end' | head -n 1)
+    dimpreview_looking=$(printf '%s\n' "$dimpreview_json" | jq -r 'if (.block | type) == "object" then (.block.block // "none") else (.block // "none") end' | head -n 1)
+    echo "dimpreview distinct frame camera looking at: $dimpreview_looking (pos $dimpreview_pos)"
+    [ "$dimpreview_pos" = "[-105,3,-105]" ] \
+        || fail "the distincttwin frame's crosshair is on pos '$dimpreview_pos' ($dimpreview_looking), expected [-105,3,-105] (block NB)"
+    ctl state | jq -c '{dimension, pos: .player.position, yaw, pitch}'
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_nether" ] \
+        || fail "the player is not back in the Nether at the distincttwin frame (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    dimpreview_distinct_bar=$(action_bar)
+    echo "action bar after the post-click return to the Nether and aiming at NB without clicking (distincttwin): $dimpreview_distinct_bar"
+    [ "$dimpreview_distinct_bar" = "Point A: -100 1 -100" ] || [ -z "$dimpreview_distinct_bar" ] \
+        || fail "the distincttwin return aim read '$dimpreview_distinct_bar', expected the End 'Point A: -100 1 -100' or empty (60-tick overlay expired) -- never a Distance (something committed on the return aim)"
+    rm -f "$DIMPREVIEW_DISTINCT_PNG"
+    ctl screenshot "$DIMPREVIEW_DISTINCT_PNG" >/dev/null || fail "ctl screenshot failed (distincttwin post-click return frame)"
+    [ -s "$DIMPREVIEW_DISTINCT_PNG" ] || fail "no distincttwin screenshot was written to $DIMPREVIEW_DISTINCT_PNG"
+    echo "dimpreview distinct screenshot: $DIMPREVIEW_DISTINCT_PNG ($(stat -c %s "$DIMPREVIEW_DISTINCT_PNG") bytes)"
+    dimpreview_tries=0
+    while [ "$dimpreview_tries" -lt 6 ]; do
+        dimpreview_now=$(python3 "$PORT/tools/count-colours.py" "$DIMPREVIEW_DISTINCT_PNG") || fail "the distincttwin PNG could not be parsed (pose retry)"
+        dimpreview_brown_now=$(field brown "$dimpreview_now")
+        [ "$dimpreview_brown_now" -lt 40 ] && break
+        dimpreview_tries=$((dimpreview_tries + 1))
+        echo "dimpreview distinct frame pose retry $dimpreview_tries: brown=$dimpreview_brown_now in the counted band; re-aiming and recapturing"
+        ctl look-at -104.5 3.5 -104.5 >/dev/null || fail "cannot re-aim the crosshair at NB (distincttwin pose retry)"
+        ctl wait 4
+        rm -f "$DIMPREVIEW_DISTINCT_PNG"
+        ctl screenshot "$DIMPREVIEW_DISTINCT_PNG" >/dev/null || fail "ctl screenshot failed (distincttwin frame, pose retry)"
+        [ -s "$DIMPREVIEW_DISTINCT_PNG" ] || fail "no distincttwin screenshot was written to $DIMPREVIEW_DISTINCT_PNG (pose retry)"
+        echo "dimpreview distinct screenshot after pose retry $dimpreview_tries: $DIMPREVIEW_DISTINCT_PNG ($(stat -c %s "$DIMPREVIEW_DISTINCT_PNG") bytes)"
+    done
+    ctl command "execute in minecraft:the_nether run setblock -105 1 -101 minecraft:air" >/dev/null
+    ctl wait 2
+    # Endreentry (this slice): teleport BACK to the End preview stand
+    # -- NO click on the re-entry aim -- assert the dimension, read
+    # the End NA/NB stones back as stone BEFORE aiming, and capture
+    # the re-entry frame. Sequencing: this leg runs BEFORE the
+    # restore below removes the End platform, so NA (-100,1,-100) and
+    # NB (-105,3,-105) are still present exactly as built for the
+    # distinct cycle (the restore sneak-clears the fresh End A where
+    # the NA stone still stands). Sharp edge: re-entry staying 0 is
+    # a defect (the End-tagged session was dropped, not merely
+    # draw-gated, in the Nether), asserted by name below
+    # (`END-REENTRY PREVIEW DID NOT RETURN`): TDD fix + bump.
+    dimpreview_moved=false
+    for _ in $(seq 1 15); do
+        ctl command "execute in minecraft:the_end run tp @s -104.5 2 -100.5" >/dev/null
+        ctl wait 2
+        if [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_end" ]; then
+            dimpreview_moved=true; break
+        fi
+    done
+    [ "$dimpreview_moved" = true ] || fail "the player never re-entered the End for the endreentry frame (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    echo "dimpreview dimension asserted after End re-entry: $(ctl state | jq -r '.dimension // "?"')"
+    ctl command "execute in minecraft:the_end run setblock -105 1 -101 minecraft:stone" >/dev/null
+    ctl wait 2
+    ctl command "execute in minecraft:the_end run tp @s -104.5 2 -100.5" >/dev/null
+    ctl wait 4
+    echo "dimpreview dimension asserted at endreentry End read-backs: $(ctl state | jq -r '.dimension // "?"')"
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_end" ] \
+        || fail "the player is not in the End at the endreentry read-backs (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    dimpreview_ok=false
+    for _ in $(seq 1 40); do
+        if [ "$(ctl block -100 1 -100 | jq -r '.block')" = "minecraft:stone" ] \
+            && [ "$(ctl block -105 3 -105 | jq -r '.block')" = "minecraft:stone" ] \
+            && [ "$(ctl block -105 1 -101 | jq -r '.block')" = "minecraft:stone" ] \
+            && [ "$(ctl block -102 0 -102 | jq -r '.block')" = "minecraft:stone" ]; then
+            dimpreview_ok=true; break
+        fi
+        ctl wait 2 >/dev/null
+    done
+    [ "$dimpreview_ok" = true ] || fail "the endreentry End blocks never read back as stone (NA=$(ctl block -100 1 -100 | jq -r '.block'), NB=$(ctl block -105 3 -105 | jq -r '.block'), stand=$(ctl block -105 1 -101 | jq -r '.block'), floor=$(ctl block -102 0 -102 | jq -r '.block')) -- stones must be read back in the End before the re-entry aim"
+    echo "dimpreview endreentry End read-backs (before aim): NA (-100,1,-100)=$(ctl block -100 1 -100 | jq -r '.block'), NB (-105,3,-105)=$(ctl block -105 3 -105 | jq -r '.block'), stand (-105,1,-101)=$(ctl block -105 1 -101 | jq -r '.block'), floor (-102,0,-102)=$(ctl block -102 0 -102 | jq -r '.block')"
+    ctl look-at -104.5 3.5 -104.5 >/dev/null || fail "cannot aim the crosshair at the End NB stone (endreentry re-entry frame)"
+    ctl wait 4
+    dimpreview_json=$(ctl looking-at 2>/dev/null)
+    dimpreview_pos=$(printf '%s\n' "$dimpreview_json" | jq -c 'if (.block | type) == "object" then (.block.pos // empty) else (.pos // empty) end' | head -n 1)
+    dimpreview_looking=$(printf '%s\n' "$dimpreview_json" | jq -r 'if (.block | type) == "object" then (.block.block // "none") else (.block // "none") end' | head -n 1)
+    echo "dimpreview endreentry frame camera looking at: $dimpreview_looking (pos $dimpreview_pos)"
+    [ "$dimpreview_pos" = "[-105,3,-105]" ] \
+        || fail "the endreentry frame's crosshair is on pos '$dimpreview_pos' ($dimpreview_looking), expected [-105,3,-105] (the End NB stone)"
+    ctl state | jq -c '{dimension, pos: .player.position, yaw, pitch}'
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_end" ] \
+        || fail "the player is not in the End at the endreentry frame (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    dimpreview_endreentry_bar=$(action_bar)
+    echo "action bar after End re-entry and aiming at NB without clicking (endreentry): $dimpreview_endreentry_bar"
+    [ "$dimpreview_endreentry_bar" = "Point A: -100 1 -100" ] || [ -z "$dimpreview_endreentry_bar" ] \
+        || fail "the endreentry aim read '$dimpreview_endreentry_bar', expected the End 'Point A: -100 1 -100' or empty (60-tick overlay expired) -- never a Distance (a click committed something on the re-entry aim)"
+    rm -f "$DIMPREVIEW_ENDREENTRY_PNG"
+    ctl screenshot "$DIMPREVIEW_ENDREENTRY_PNG" >/dev/null || fail "ctl screenshot failed (endreentry re-entry frame)"
+    [ -s "$DIMPREVIEW_ENDREENTRY_PNG" ] || fail "no endreentry screenshot was written to $DIMPREVIEW_ENDREENTRY_PNG"
+    echo "dimpreview endreentry screenshot: $DIMPREVIEW_ENDREENTRY_PNG ($(stat -c %s "$DIMPREVIEW_ENDREENTRY_PNG") bytes)"
+    dimpreview_tries=0
+    while [ "$dimpreview_tries" -lt 6 ]; do
+        dimpreview_now=$(python3 "$PORT/tools/count-colours.py" "$DIMPREVIEW_ENDREENTRY_PNG") || fail "the endreentry PNG could not be parsed (pose retry)"
+        dimpreview_brown_now=$(field brown "$dimpreview_now")
+        [ "$dimpreview_brown_now" -lt 40 ] && break
+        dimpreview_tries=$((dimpreview_tries + 1))
+        echo "dimpreview endreentry frame pose retry $dimpreview_tries: brown=$dimpreview_brown_now in the counted band; re-aiming and recapturing"
+        ctl look-at -104.5 3.5 -104.5 >/dev/null || fail "cannot re-aim the crosshair at the End NB stone (endreentry pose retry)"
+        ctl wait 4
+        rm -f "$DIMPREVIEW_ENDREENTRY_PNG"
+        ctl screenshot "$DIMPREVIEW_ENDREENTRY_PNG" >/dev/null || fail "ctl screenshot failed (endreentry re-entry frame, pose retry)"
+        [ -s "$DIMPREVIEW_ENDREENTRY_PNG" ] || fail "no endreentry screenshot was written to $DIMPREVIEW_ENDREENTRY_PNG (pose retry)"
+        echo "dimpreview endreentry screenshot after pose retry $dimpreview_tries: $DIMPREVIEW_ENDREENTRY_PNG ($(stat -c %s "$DIMPREVIEW_ENDREENTRY_PNG") bytes)"
+    done
+    # Endpreviewtwin (this slice): the counterfactual twin of the
+    # no-click End re-entry just captured. Teleport to the Nether,
+    # click NA at distinct coords for a fresh Point A (the
+    # dimension-change reset retagging/clearing the End-tagged
+    # unfinished session), teleport back to the identical End preview
+    # stand, read End NA/NB back, and aim NB WITHOUT clicking: CYAN
+    # exactly 0 is asserted below (expected counts stated in the
+    # echo/comment above before playing). Sequencing: AFTER the
+    # endreentry no-click re-entry frame above (its >= 40 contrast in
+    # the same run) and BEFORE the endfinishedreturn cycle below; the
+    # adapted restore for that cycle is its pre-clear sneak-click,
+    # whose click-time dimension change clears this twin's
+    # Nether-tagged fresh A before the pop (`No measurement to
+    # clear`, stated in the harness where it is asserted).
+    ctl command "execute in minecraft:the_nether run tp @s -99.5 1 -98.5" >/dev/null
+    ctl wait 2
+    echo "dimpreview dimension asserted before the endpreviewtwin Nether NA click: $(ctl state | jq -r '.dimension // "?"')"
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_nether" ] \
+        || fail "the player is not in the Nether before the endpreviewtwin NA click (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    dimpreview_ok=false
+    for _ in $(seq 1 40); do
+        if [ "$(ctl block -100 1 -100 | jq -r '.block')" = "minecraft:stone" ]; then
+            dimpreview_ok=true; break
+        fi
+        ctl wait 2 >/dev/null
+    done
+    [ "$dimpreview_ok" = true ] || fail "the Nether NA stone never read back as stone before the endpreviewtwin click (NA=$(ctl block -100 1 -100 | jq -r '.block')) -- the twin click must land on the Nether stone at distinct coords (-100,1,-100)"
+    echo "dimpreview Nether NA stone read-back before the endpreviewtwin click: NA (-100,1,-100)=$(ctl block -100 1 -100 | jq -r '.block')"
+    ctl interact -100 1 -100 south >/dev/null || fail "cannot click block NA in the Nether (endpreviewtwin leg, intervening click)"
+    ctl wait 3
+    dimpreview_endpreviewtwin_click_bar=$(action_bar)
+    echo "action bar after clicking NA in the Nether (endpreviewtwin intervening click): $dimpreview_endpreviewtwin_click_bar"
+    [ "$dimpreview_endpreviewtwin_click_bar" = "Point A: -100 1 -100" ] \
+        || fail "the endpreviewtwin Nether click read '$dimpreview_endpreviewtwin_click_bar', expected a fresh 'Point A: -100 1 -100' in the Nether (the click-time dimension reset retagging the End-tagged unfinished session; no fresh point means the intervening click did not retag)"
+    # Teleport BACK to the identical End preview stand -- NO click
+    # on the re-entry aim -- dimension asserted, End stones read
+    # back as stone BEFORE the aim, then aim NB.
+    dimpreview_moved=false
+    for _ in $(seq 1 15); do
+        ctl command "execute in minecraft:the_end run tp @s -104.5 2 -100.5" >/dev/null
+        ctl wait 2
+        if [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_end" ]; then
+            dimpreview_moved=true; break
+        fi
+    done
+    [ "$dimpreview_moved" = true ] || fail "the player never re-entered the End for the endpreviewtwin frame (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    echo "dimpreview dimension asserted after End re-entry for the endpreviewtwin frame: $(ctl state | jq -r '.dimension // "?"')"
+    ctl command "execute in minecraft:the_end run setblock -105 1 -101 minecraft:stone" >/dev/null
+    ctl wait 2
+    ctl command "execute in minecraft:the_end run tp @s -104.5 2 -100.5" >/dev/null
+    ctl wait 4
+    echo "dimpreview dimension asserted at endpreviewtwin End read-backs: $(ctl state | jq -r '.dimension // "?"')"
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_end" ] \
+        || fail "the player is not in the End at the endpreviewtwin read-backs (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    dimpreview_ok=false
+    for _ in $(seq 1 40); do
+        if [ "$(ctl block -100 1 -100 | jq -r '.block')" = "minecraft:stone" ] \
+            && [ "$(ctl block -105 3 -105 | jq -r '.block')" = "minecraft:stone" ] \
+            && [ "$(ctl block -105 1 -101 | jq -r '.block')" = "minecraft:stone" ] \
+            && [ "$(ctl block -102 0 -102 | jq -r '.block')" = "minecraft:stone" ]; then
+            dimpreview_ok=true; break
+        fi
+        ctl wait 2 >/dev/null
+    done
+    [ "$dimpreview_ok" = true ] || fail "the endpreviewtwin End blocks never read back as stone (NA=$(ctl block -100 1 -100 | jq -r '.block'), NB=$(ctl block -105 3 -105 | jq -r '.block'), stand=$(ctl block -105 1 -101 | jq -r '.block'), floor=$(ctl block -102 0 -102 | jq -r '.block')) -- stones must be read back in the End before the twin aim"
+    echo "dimpreview endpreviewtwin End read-backs (before aim): NA (-100,1,-100)=$(ctl block -100 1 -100 | jq -r '.block'), NB (-105,3,-105)=$(ctl block -105 3 -105 | jq -r '.block'), stand (-105,1,-101)=$(ctl block -105 1 -101 | jq -r '.block'), floor (-102,0,-102)=$(ctl block -102 0 -102 | jq -r '.block')"
+    ctl look-at -104.5 3.5 -104.5 >/dev/null || fail "cannot aim the crosshair at the End NB stone (endpreviewtwin frame)"
+    ctl wait 4
+    dimpreview_json=$(ctl looking-at 2>/dev/null)
+    dimpreview_pos=$(printf '%s\n' "$dimpreview_json" | jq -c 'if (.block | type) == "object" then (.block.pos // empty) else (.pos // empty) end' | head -n 1)
+    dimpreview_looking=$(printf '%s\n' "$dimpreview_json" | jq -r 'if (.block | type) == "object" then (.block.block // "none") else (.block // "none") end' | head -n 1)
+    echo "dimpreview endpreviewtwin frame camera looking at: $dimpreview_looking (pos $dimpreview_pos)"
+    [ "$dimpreview_pos" = "[-105,3,-105]" ] \
+        || fail "the endpreviewtwin frame's crosshair is on pos '$dimpreview_pos' ($dimpreview_looking), expected [-105,3,-105] (the End NB stone)"
+    ctl state | jq -c '{dimension, pos: .player.position, yaw, pitch}'
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_end" ] \
+        || fail "the player is not in the End at the endpreviewtwin frame (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    dimpreview_endpreviewtwin_bar=$(action_bar)
+    echo "action bar after End re-entry and aiming at NB without clicking (endpreviewtwin): $dimpreview_endpreviewtwin_bar"
+    [ "$dimpreview_endpreviewtwin_bar" = "Point A: -100 1 -100" ] || [ -z "$dimpreview_endpreviewtwin_bar" ] \
+        || fail "the endpreviewtwin aim read '$dimpreview_endpreviewtwin_bar', expected the Nether 'Point A: -100 1 -100' or empty (60-tick overlay expired) -- never a Distance (a click committed something on the twin aim)"
+    rm -f "$DIMPREVIEW_ENDPREVIEWTWIN_PNG"
+    ctl screenshot "$DIMPREVIEW_ENDPREVIEWTWIN_PNG" >/dev/null || fail "ctl screenshot failed (endpreviewtwin frame)"
+    [ -s "$DIMPREVIEW_ENDPREVIEWTWIN_PNG" ] || fail "no endpreviewtwin screenshot was written to $DIMPREVIEW_ENDPREVIEWTWIN_PNG"
+    echo "dimpreview endpreviewtwin screenshot: $DIMPREVIEW_ENDPREVIEWTWIN_PNG ($(stat -c %s "$DIMPREVIEW_ENDPREVIEWTWIN_PNG") bytes)"
+    dimpreview_tries=0
+    while [ "$dimpreview_tries" -lt 6 ]; do
+        dimpreview_now=$(python3 "$PORT/tools/count-colours.py" "$DIMPREVIEW_ENDPREVIEWTWIN_PNG") || fail "the endpreviewtwin PNG could not be parsed (pose retry)"
+        dimpreview_brown_now=$(field brown "$dimpreview_now")
+        [ "$dimpreview_brown_now" -lt 40 ] && break
+        dimpreview_tries=$((dimpreview_tries + 1))
+        echo "dimpreview endpreviewtwin frame pose retry $dimpreview_tries: brown=$dimpreview_brown_now in the counted band; re-aiming and recapturing"
+        ctl look-at -104.5 3.5 -104.5 >/dev/null || fail "cannot re-aim the crosshair at the End NB stone (endpreviewtwin pose retry)"
+        ctl wait 4
+        rm -f "$DIMPREVIEW_ENDPREVIEWTWIN_PNG"
+        ctl screenshot "$DIMPREVIEW_ENDPREVIEWTWIN_PNG" >/dev/null || fail "ctl screenshot failed (endpreviewtwin frame, pose retry)"
+        [ -s "$DIMPREVIEW_ENDPREVIEWTWIN_PNG" ] || fail "no endpreviewtwin screenshot was written to $DIMPREVIEW_ENDPREVIEWTWIN_PNG (pose retry)"
+        echo "dimpreview endpreviewtwin screenshot after pose retry $dimpreview_tries: $DIMPREVIEW_ENDPREVIEWTWIN_PNG ($(stat -c %s "$DIMPREVIEW_ENDPREVIEWTWIN_PNG") bytes)"
+    done
+    # Endfinishedreturn (this slice): finish a box IN THE END on the
+    # existing platform, sojourn in the Nether aiming the centre
+    # without clicking (CYAN exactly 0), then re-enter the End aiming
+    # the centre without clicking (CYAN >= 40 again). Expected counts
+    # stated above before playing. Sequencing: this leg runs BEFORE
+    # the restore below removes the End platform, so NA/NB still stand
+    # exactly as built by the distinct cycle and are read back in the
+    # End before the aims. First sneak-click the End NA stone (the
+    # restore's proven shape), adapted to the post-twin state: the
+    # endpreviewtwin Nether click left a fresh unfinished Nether A
+    # pending, and this sneak-click's click-time dimension change
+    # clears that Nether-tagged session before the pop, so the clear
+    # reads `No measurement to clear` (asserted below) -- the
+    # explicit restore for the twin, stated here. The NA click below
+    # is then an explicit fresh point on an empty session.
+    ctl command "execute in minecraft:the_end run tp @s -99.5 1 -98.5" >/dev/null
+    ctl wait 2
+    echo "dimpreview dimension asserted before the endfin pre-clear: $(ctl state | jq -r '.dimension // "?"')"
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_end" ] \
+        || fail "the player is not in the End before the endfin pre-clear (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    ctl key shift down >/dev/null
+    ctl wait 3
+    [ "$(sneaking)" = "true" ] || fail "the player is not sneaking (endfin pre-clear)"
+    ctl interact -100 1 -100 south >/dev/null || fail "cannot sneak-click the End NA stone (endfin pre-clear)"
+    ctl wait 3
+    ctl key shift up >/dev/null
+    ctl wait 2
+    dimpreview_endfin_preclear_bar=$(action_bar)
+    echo "action bar after sneak-clicking the End NA stone in the End (endfin pre-clear, adapted to the post-twin state: the endpreviewtwin Nether click left a fresh unfinished Nether A, and this click-time dimension change clears it before the pop): $dimpreview_endfin_preclear_bar"
+    [ "$dimpreview_endfin_preclear_bar" = "No measurement to clear" ] || fail "the endfin pre-clear read '$dimpreview_endfin_preclear_bar', expected 'No measurement to clear' (the endpreviewtwin Nether click already retagged the session to an unfinished Nether A, and this End sneak-click's dimension change clears it before the pop finds nothing -- the adapted restore clear for the twin)"
+    echo "dimpreview dimension asserted before the endfin NA click: $(ctl state | jq -r '.dimension // "?"')"
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_end" ] \
+        || fail "the player is not in the End before the endfin NA click (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    ctl interact -100 1 -100 south >/dev/null || fail "cannot click block NA (endfin leg, fresh point in the End)"
+    ctl wait 3
+    dimpreview_endfin_a_bar=$(action_bar)
+    echo "action bar after clicking NA for a fresh point in the End (endfin): $dimpreview_endfin_a_bar"
+    [ "$dimpreview_endfin_a_bar" = "Point A: -100 1 -100" ] \
+        || fail "the endfin NA click read '$dimpreview_endfin_a_bar', expected 'Point A: -100 1 -100' (a fresh unfinished measurement must be pending before the NB click)"
+    ctl command "execute in minecraft:the_end run tp @s -104.5 1 -103.5" >/dev/null
+    ctl wait 2
+    echo "dimpreview End NB stone read-back before the endfin finish click: NB (-105,3,-105)=$(ctl block -105 3 -105 | jq -r '.block')"
+    [ "$(ctl block -105 3 -105 | jq -r '.block')" = "minecraft:stone" ] \
+        || fail "the End NB stone does not read back as stone before the endfin finish click (block=$(ctl block -105 3 -105 | jq -r '.block'))"
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_end" ] \
+        || fail "the player is not in the End before the endfin finish click (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    ctl interact -105 3 -105 south >/dev/null || fail "cannot click block NB (endfin leg, finish in the End)"
+    ctl wait 3
+    dimpreview_endfin_finish_bar=$(action_bar)
+    echo "action bar after clicking NB to finish in the End (endfin): $dimpreview_endfin_finish_bar"
+    [ "$dimpreview_endfin_finish_bar" = "Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)" ] \
+        || fail "the endfin NB click read '$dimpreview_endfin_finish_bar', expected 'Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)' (the finished End NA->NB box)"
+    # Support stone under the dimbox finished stand (-102.5,3,-94.5 is
+    # over the void south of the End platform), then the End finished
+    # control frame: same stand/centre aim as the dimreset finished
+    # frame, in the End where the box was just finished.
+    ctl command "execute in minecraft:the_end run setblock -103 2 -95 minecraft:stone" >/dev/null
+    ctl wait 2
+    echo "dimpreview dimension asserted at endfin End read-backs: $(ctl state | jq -r '.dimension // "?"')"
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_end" ] \
+        || fail "the player is not in the End at the endfin read-backs (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    dimpreview_ok=false
+    for _ in $(seq 1 40); do
+        if [ "$(ctl block -100 1 -100 | jq -r '.block')" = "minecraft:stone" ] \
+            && [ "$(ctl block -105 3 -105 | jq -r '.block')" = "minecraft:stone" ] \
+            && [ "$(ctl block -103 2 -95 | jq -r '.block')" = "minecraft:stone" ] \
+            && [ "$(ctl block -102 0 -102 | jq -r '.block')" = "minecraft:stone" ]; then
+            dimpreview_ok=true; break
+        fi
+        ctl wait 2 >/dev/null
+    done
+    [ "$dimpreview_ok" = true ] || fail "the endfin End blocks never read back as stone (NA=$(ctl block -100 1 -100 | jq -r '.block'), NB=$(ctl block -105 3 -105 | jq -r '.block'), stand=$(ctl block -103 2 -95 | jq -r '.block'), floor=$(ctl block -102 0 -102 | jq -r '.block')) -- stones must be read back in the End before the finished-control aim"
+    echo "dimpreview endfin End read-backs (before finished-control aim): NA (-100,1,-100)=$(ctl block -100 1 -100 | jq -r '.block'), NB (-105,3,-105)=$(ctl block -105 3 -105 | jq -r '.block'), stand (-103,2,-95)=$(ctl block -103 2 -95 | jq -r '.block'), floor (-102,0,-102)=$(ctl block -102 0 -102 | jq -r '.block')"
+    ctl command "execute in minecraft:the_end run tp @s -102.5 3 -94.5" >/dev/null
+    ctl wait 6
+    ctl look-at -102.0 2.5 -102.0 >/dev/null || fail "cannot aim the camera at the box centre (endfin finished-control frame)"
+    ctl wait 6
+    ctl state | jq -c '{dimension, pos: .player.position, yaw, pitch}'
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_end" ] \
+        || fail "the player is not in the End at the endfin finished-control frame (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    dimpreview_endfin_control_bar=$(action_bar)
+    echo "action bar after aiming at the centre in the End finished control without clicking (endfin): $dimpreview_endfin_control_bar"
+    [ "$dimpreview_endfin_control_bar" = "Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)" ] || [ -z "$dimpreview_endfin_control_bar" ] \
+        || fail "the endfin finished-control aim read '$dimpreview_endfin_control_bar', expected the finish 'Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)' or empty (60-tick overlay expired) -- never a fresh point (a click committed something)"
+    rm -f "$DIMPREVIEW_ENDFIN_PNG"
+    ctl screenshot "$DIMPREVIEW_ENDFIN_PNG" >/dev/null || fail "ctl screenshot failed (endfin finished-control frame)"
+    [ -s "$DIMPREVIEW_ENDFIN_PNG" ] || fail "no endfin finished-control screenshot was written to $DIMPREVIEW_ENDFIN_PNG"
+    echo "dimpreview endfin finished-control screenshot: $DIMPREVIEW_ENDFIN_PNG ($(stat -c %s "$DIMPREVIEW_ENDFIN_PNG") bytes)"
+    dimpreview_tries=0
+    while [ "$dimpreview_tries" -lt 6 ]; do
+        dimpreview_now=$(python3 "$PORT/tools/count-colours.py" "$DIMPREVIEW_ENDFIN_PNG") || fail "the endfin finished-control PNG could not be parsed (pose retry)"
+        dimpreview_brown_now=$(field brown "$dimpreview_now")
+        [ "$dimpreview_brown_now" -lt 40 ] && break
+        dimpreview_tries=$((dimpreview_tries + 1))
+        echo "dimpreview endfin finished-control frame pose retry $dimpreview_tries: brown=$dimpreview_brown_now in the counted band; re-aiming and recapturing"
+        ctl look-at -102.0 2.5 -102.0 >/dev/null || fail "cannot re-aim the camera at the box centre (endfin finished-control pose retry)"
+        ctl wait 4
+        rm -f "$DIMPREVIEW_ENDFIN_PNG"
+        ctl screenshot "$DIMPREVIEW_ENDFIN_PNG" >/dev/null || fail "ctl screenshot failed (endfin finished-control frame, pose retry)"
+        [ -s "$DIMPREVIEW_ENDFIN_PNG" ] || fail "no endfin finished-control screenshot was written to $DIMPREVIEW_ENDFIN_PNG (pose retry)"
+        echo "dimpreview endfin finished-control screenshot after pose retry $dimpreview_tries: $DIMPREVIEW_ENDFIN_PNG ($(stat -c %s "$DIMPREVIEW_ENDFIN_PNG") bytes)"
+    done
+    # Nether centre aim: teleport to the Nether at the SAME coords --
+    # NO click on the aim -- dimension asserted, sealed arena standing.
+    dimpreview_moved=false
+    for _ in $(seq 1 15); do
+        ctl command "execute in minecraft:the_nether run tp @s -102.5 3 -94.5" >/dev/null
+        ctl wait 2
+        if [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_nether" ]; then
+            dimpreview_moved=true; break
+        fi
+    done
+    [ "$dimpreview_moved" = true ] || fail "the player never entered the Nether for the endfin centre aim (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    echo "dimpreview dimension asserted after entry for the endfin centre aim: $(ctl state | jq -r '.dimension // "?"')"
+    ctl look-at -102.0 2.5 -102.0 >/dev/null || fail "cannot aim the camera at the centre in the Nether (endfin centre aim)"
+    ctl wait 4
+    ctl state | jq -c '{dimension, pos: .player.position, yaw, pitch}'
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_nether" ] \
+        || fail "the player is not in the Nether at the endfin centre aim (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    dimpreview_endfin_nether_bar=$(action_bar)
+    echo "action bar after aiming at the centre in the Nether without clicking (endfin): $dimpreview_endfin_nether_bar"
+    [ "$dimpreview_endfin_nether_bar" = "Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)" ] || [ -z "$dimpreview_endfin_nether_bar" ] \
+        || fail "the endfin Nether centre aim read '$dimpreview_endfin_nether_bar', expected the finish 'Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)' or empty (60-tick overlay expired) -- never a fresh point (a click committed something)"
+    rm -f "$DIMPREVIEW_ENDFIN_NETHER_PNG"
+    ctl screenshot "$DIMPREVIEW_ENDFIN_NETHER_PNG" >/dev/null || fail "ctl screenshot failed (endfin Nether centre-aim frame)"
+    [ -s "$DIMPREVIEW_ENDFIN_NETHER_PNG" ] || fail "no endfin Nether centre-aim screenshot was written to $DIMPREVIEW_ENDFIN_NETHER_PNG"
+    echo "dimpreview endfin Nether centre-aim screenshot: $DIMPREVIEW_ENDFIN_NETHER_PNG ($(stat -c %s "$DIMPREVIEW_ENDFIN_NETHER_PNG") bytes)"
+    dimpreview_tries=0
+    while [ "$dimpreview_tries" -lt 6 ]; do
+        dimpreview_now=$(python3 "$PORT/tools/count-colours.py" "$DIMPREVIEW_ENDFIN_NETHER_PNG") || fail "the endfin Nether centre-aim PNG could not be parsed (pose retry)"
+        dimpreview_brown_now=$(field brown "$dimpreview_now")
+        [ "$dimpreview_brown_now" -lt 40 ] && break
+        dimpreview_tries=$((dimpreview_tries + 1))
+        echo "dimpreview endfin Nether centre-aim frame pose retry $dimpreview_tries: brown=$dimpreview_brown_now in the counted band; re-aiming and recapturing"
+        ctl look-at -102.0 2.5 -102.0 >/dev/null || fail "cannot re-aim the camera at the centre in the Nether (endfin centre-aim pose retry)"
+        ctl wait 4
+        rm -f "$DIMPREVIEW_ENDFIN_NETHER_PNG"
+        ctl screenshot "$DIMPREVIEW_ENDFIN_NETHER_PNG" >/dev/null || fail "ctl screenshot failed (endfin Nether centre-aim frame, pose retry)"
+        [ -s "$DIMPREVIEW_ENDFIN_NETHER_PNG" ] || fail "no endfin Nether centre-aim screenshot was written to $DIMPREVIEW_ENDFIN_NETHER_PNG (pose retry)"
+        echo "dimpreview endfin Nether centre-aim screenshot after pose retry $dimpreview_tries: $DIMPREVIEW_ENDFIN_NETHER_PNG ($(stat -c %s "$DIMPREVIEW_ENDFIN_NETHER_PNG") bytes)"
+    done
+    # End re-entry: teleport BACK to the End finished stand -- NO click
+    # on the re-entry aim -- dimension asserted, End NA/NB stones read
+    # back as stone BEFORE the aim, then aim the centre.
+    dimpreview_moved=false
+    for _ in $(seq 1 15); do
+        ctl command "execute in minecraft:the_end run tp @s -102.5 3 -94.5" >/dev/null
+        ctl wait 2
+        if [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_end" ]; then
+            dimpreview_moved=true; break
+        fi
+    done
+    [ "$dimpreview_moved" = true ] || fail "the player never re-entered the End for the endfin re-entry aim (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    echo "dimpreview dimension asserted after End re-entry for the endfin aim: $(ctl state | jq -r '.dimension // "?"')"
+    ctl wait 4
+    echo "dimpreview dimension asserted at endfin re-entry End read-backs: $(ctl state | jq -r '.dimension // "?"')"
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_end" ] \
+        || fail "the player is not in the End at the endfin re-entry read-backs (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    dimpreview_ok=false
+    for _ in $(seq 1 40); do
+        if [ "$(ctl block -100 1 -100 | jq -r '.block')" = "minecraft:stone" ] \
+            && [ "$(ctl block -105 3 -105 | jq -r '.block')" = "minecraft:stone" ] \
+            && [ "$(ctl block -103 2 -95 | jq -r '.block')" = "minecraft:stone" ] \
+            && [ "$(ctl block -102 0 -102 | jq -r '.block')" = "minecraft:stone" ]; then
+            dimpreview_ok=true; break
+        fi
+        ctl wait 2 >/dev/null
+    done
+    [ "$dimpreview_ok" = true ] || fail "the endfin re-entry End blocks never read back as stone (NA=$(ctl block -100 1 -100 | jq -r '.block'), NB=$(ctl block -105 3 -105 | jq -r '.block'), stand=$(ctl block -103 2 -95 | jq -r '.block'), floor=$(ctl block -102 0 -102 | jq -r '.block')) -- stones must be read back in the End before the re-entry aim"
+    echo "dimpreview endfin re-entry End read-backs (before aim): NA (-100,1,-100)=$(ctl block -100 1 -100 | jq -r '.block'), NB (-105,3,-105)=$(ctl block -105 3 -105 | jq -r '.block'), stand (-103,2,-95)=$(ctl block -103 2 -95 | jq -r '.block'), floor (-102,0,-102)=$(ctl block -102 0 -102 | jq -r '.block')"
+    ctl look-at -102.0 2.5 -102.0 >/dev/null || fail "cannot aim the camera at the centre in the End (endfin re-entry aim)"
+    ctl wait 4
+    ctl state | jq -c '{dimension, pos: .player.position, yaw, pitch}'
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_end" ] \
+        || fail "the player is not in the End at the endfin re-entry aim (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    dimpreview_endfin_return_bar=$(action_bar)
+    echo "action bar after End re-entry and aiming at the centre without clicking (endfin): $dimpreview_endfin_return_bar"
+    [ "$dimpreview_endfin_return_bar" = "Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)" ] || [ -z "$dimpreview_endfin_return_bar" ] \
+        || fail "the endfin re-entry aim read '$dimpreview_endfin_return_bar', expected the finish 'Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)' or empty (60-tick overlay expired) -- never a fresh point (a click committed something on the re-entry aim)"
+    rm -f "$DIMPREVIEW_ENDFIN_RETURN_PNG"
+    ctl screenshot "$DIMPREVIEW_ENDFIN_RETURN_PNG" >/dev/null || fail "ctl screenshot failed (endfin re-entry frame)"
+    [ -s "$DIMPREVIEW_ENDFIN_RETURN_PNG" ] || fail "no endfin re-entry screenshot was written to $DIMPREVIEW_ENDFIN_RETURN_PNG"
+    echo "dimpreview endfin re-entry screenshot: $DIMPREVIEW_ENDFIN_RETURN_PNG ($(stat -c %s "$DIMPREVIEW_ENDFIN_RETURN_PNG") bytes)"
+    dimpreview_tries=0
+    while [ "$dimpreview_tries" -lt 6 ]; do
+        dimpreview_now=$(python3 "$PORT/tools/count-colours.py" "$DIMPREVIEW_ENDFIN_RETURN_PNG") || fail "the endfin re-entry PNG could not be parsed (pose retry)"
+        dimpreview_brown_now=$(field brown "$dimpreview_now")
+        [ "$dimpreview_brown_now" -lt 40 ] && break
+        dimpreview_tries=$((dimpreview_tries + 1))
+        echo "dimpreview endfin re-entry frame pose retry $dimpreview_tries: brown=$dimpreview_brown_now in the counted band; re-aiming and recapturing"
+        ctl look-at -102.0 2.5 -102.0 >/dev/null || fail "cannot re-aim the camera at the centre in the End (endfin re-entry pose retry)"
+        ctl wait 4
+        rm -f "$DIMPREVIEW_ENDFIN_RETURN_PNG"
+        ctl screenshot "$DIMPREVIEW_ENDFIN_RETURN_PNG" >/dev/null || fail "ctl screenshot failed (endfin re-entry frame, pose retry)"
+        [ -s "$DIMPREVIEW_ENDFIN_RETURN_PNG" ] || fail "no endfin re-entry screenshot was written to $DIMPREVIEW_ENDFIN_RETURN_PNG (pose retry)"
+        echo "dimpreview endfin re-entry screenshot after pose retry $dimpreview_tries: $DIMPREVIEW_ENDFIN_RETURN_PNG ($(stat -c %s "$DIMPREVIEW_ENDFIN_RETURN_PNG") bytes)"
+    done
+    # Endfinishedtwin (this slice): the counterfactual twin of the
+    # no-click End re-entry just captured. Teleport to the Nether,
+    # click NA at distinct coords for a fresh Point A (the
+    # dimension-change reset retagging/clearing the End-tagged
+    # finished session), teleport back to the identical End finished
+    # stand, read End NA/NB back, and aim the centre WITHOUT
+    # clicking: CYAN exactly 0 is asserted below (expected counts
+    # stated in the echo/comment above before playing). Sequencing:
+    # AFTER the endfin no-click re-entry frame above (its >= 40
+    # contrast in the same run) and BEFORE the restore below removes
+    # the End platform.
+    ctl command "execute in minecraft:the_nether run tp @s -99.5 1 -98.5" >/dev/null
+    ctl wait 2
+    echo "dimpreview dimension asserted before the endfintwin Nether NA click: $(ctl state | jq -r '.dimension // "?"')"
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_nether" ] \
+        || fail "the player is not in the Nether before the endfintwin NA click (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    dimpreview_ok=false
+    for _ in $(seq 1 40); do
+        if [ "$(ctl block -100 1 -100 | jq -r '.block')" = "minecraft:stone" ]; then
+            dimpreview_ok=true; break
+        fi
+        ctl wait 2 >/dev/null
+    done
+    [ "$dimpreview_ok" = true ] || fail "the Nether NA stone never read back as stone before the endfintwin click (NA=$(ctl block -100 1 -100 | jq -r '.block')) -- the twin click must land on the Nether stone at distinct coords (-100,1,-100)"
+    echo "dimpreview Nether NA stone read-back before the endfintwin click: NA (-100,1,-100)=$(ctl block -100 1 -100 | jq -r '.block')"
+    ctl interact -100 1 -100 south >/dev/null || fail "cannot click block NA in the Nether (endfintwin leg, intervening click)"
+    ctl wait 3
+    dimpreview_endfintwin_click_bar=$(action_bar)
+    echo "action bar after clicking NA in the Nether (endfintwin intervening click): $dimpreview_endfintwin_click_bar"
+    [ "$dimpreview_endfintwin_click_bar" = "Point A: -100 1 -100" ] \
+        || fail "the endfintwin Nether click read '$dimpreview_endfintwin_click_bar', expected a fresh 'Point A: -100 1 -100' in the Nether (the click-time dimension reset retagging the End-tagged finished session; a stale finished session would not read a fresh point)"
+    # Teleport BACK to the identical End finished stand -- NO click
+    # on the re-entry aim -- dimension asserted, End stones read
+    # back as stone BEFORE the aim, then aim the centre.
+    dimpreview_moved=false
+    for _ in $(seq 1 15); do
+        ctl command "execute in minecraft:the_end run tp @s -102.5 3 -94.5" >/dev/null
+        ctl wait 2
+        if [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_end" ]; then
+            dimpreview_moved=true; break
+        fi
+    done
+    [ "$dimpreview_moved" = true ] || fail "the player never re-entered the End for the endfintwin aim (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    echo "dimpreview dimension asserted after End re-entry for the endfintwin aim: $(ctl state | jq -r '.dimension // "?"')"
+    ctl wait 4
+    echo "dimpreview dimension asserted at endfintwin re-entry End read-backs: $(ctl state | jq -r '.dimension // "?"')"
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_end" ] \
+        || fail "the player is not in the End at the endfintwin re-entry read-backs (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    dimpreview_ok=false
+    for _ in $(seq 1 40); do
+        if [ "$(ctl block -100 1 -100 | jq -r '.block')" = "minecraft:stone" ] \
+            && [ "$(ctl block -105 3 -105 | jq -r '.block')" = "minecraft:stone" ] \
+            && [ "$(ctl block -103 2 -95 | jq -r '.block')" = "minecraft:stone" ] \
+            && [ "$(ctl block -102 0 -102 | jq -r '.block')" = "minecraft:stone" ]; then
+            dimpreview_ok=true; break
+        fi
+        ctl wait 2 >/dev/null
+    done
+    [ "$dimpreview_ok" = true ] || fail "the endfintwin re-entry End blocks never read back as stone (NA=$(ctl block -100 1 -100 | jq -r '.block'), NB=$(ctl block -105 3 -105 | jq -r '.block'), stand=$(ctl block -103 2 -95 | jq -r '.block'), floor=$(ctl block -102 0 -102 | jq -r '.block')) -- stones must be read back in the End before the twin aim"
+    echo "dimpreview endfintwin re-entry End read-backs (before aim): NA (-100,1,-100)=$(ctl block -100 1 -100 | jq -r '.block'), NB (-105,3,-105)=$(ctl block -105 3 -105 | jq -r '.block'), stand (-103,2,-95)=$(ctl block -103 2 -95 | jq -r '.block'), floor (-102,0,-102)=$(ctl block -102 0 -102 | jq -r '.block')"
+    ctl look-at -102.0 2.5 -102.0 >/dev/null || fail "cannot aim the camera at the centre in the End (endfintwin re-entry aim)"
+    ctl wait 4
+    ctl state | jq -c '{dimension, pos: .player.position, yaw, pitch}'
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_end" ] \
+        || fail "the player is not in the End at the endfintwin re-entry aim (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    dimpreview_endfintwin_bar=$(action_bar)
+    echo "action bar after End re-entry and aiming at the centre without clicking (endfintwin): $dimpreview_endfintwin_bar"
+    [ "$dimpreview_endfintwin_bar" = "Point A: -100 1 -100" ] || [ -z "$dimpreview_endfintwin_bar" ] \
+        || fail "the endfintwin re-entry aim read '$dimpreview_endfintwin_bar', expected the Nether 'Point A: -100 1 -100' or empty (60-tick overlay expired) -- never the finish 'Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)' (a click committed something on the twin aim)"
+    rm -f "$DIMPREVIEW_ENDFINTWIN_PNG"
+    ctl screenshot "$DIMPREVIEW_ENDFINTWIN_PNG" >/dev/null || fail "ctl screenshot failed (endfintwin re-entry frame)"
+    [ -s "$DIMPREVIEW_ENDFINTWIN_PNG" ] || fail "no endfintwin re-entry screenshot was written to $DIMPREVIEW_ENDFINTWIN_PNG"
+    echo "dimpreview endfintwin re-entry screenshot: $DIMPREVIEW_ENDFINTWIN_PNG ($(stat -c %s "$DIMPREVIEW_ENDFINTWIN_PNG") bytes)"
+    dimpreview_tries=0
+    while [ "$dimpreview_tries" -lt 6 ]; do
+        dimpreview_now=$(python3 "$PORT/tools/count-colours.py" "$DIMPREVIEW_ENDFINTWIN_PNG") || fail "the endfintwin re-entry PNG could not be parsed (pose retry)"
+        dimpreview_brown_now=$(field brown "$dimpreview_now")
+        [ "$dimpreview_brown_now" -lt 40 ] && break
+        dimpreview_tries=$((dimpreview_tries + 1))
+        echo "dimpreview endfintwin re-entry frame pose retry $dimpreview_tries: brown=$dimpreview_brown_now in the counted band; re-aiming and recapturing"
+        ctl look-at -102.0 2.5 -102.0 >/dev/null || fail "cannot re-aim the camera at the centre in the End (endfintwin re-entry pose retry)"
+        ctl wait 4
+        rm -f "$DIMPREVIEW_ENDFINTWIN_PNG"
+        ctl screenshot "$DIMPREVIEW_ENDFINTWIN_PNG" >/dev/null || fail "ctl screenshot failed (endfintwin re-entry frame, pose retry)"
+        [ -s "$DIMPREVIEW_ENDFINTWIN_PNG" ] || fail "no endfintwin re-entry screenshot was written to $DIMPREVIEW_ENDFINTWIN_PNG (pose retry)"
+        echo "dimpreview endfintwin re-entry screenshot after pose retry $dimpreview_tries: $DIMPREVIEW_ENDFINTWIN_PNG ($(stat -c %s "$DIMPREVIEW_ENDFINTWIN_PNG") bytes)"
+    done
+    dimpreview_pre_count=$(python3 "$PORT/tools/count-colours.py" "$DIMPREVIEW_PREVIEW_PNG") || fail "the dimpreview preview-control PNG could not be parsed"
+    echo "parsed dimpreview preview-control frame (Nether, aim NB, no click): $dimpreview_pre_count"
+    dimpreview_pre_cyan=$(field cyan "$dimpreview_pre_count")
+    dimpreview_stale_count=$(python3 "$PORT/tools/count-colours.py" "$DIMPREVIEW_STALE_PNG") || fail "the dimpreview End aim PNG could not be parsed"
+    echo "parsed dimpreview End aim frame (End, aim at NB coords, no click): $dimpreview_stale_count"
+    dimpreview_stale_cyan=$(field cyan "$dimpreview_stale_count")
+    dimpreview_return_count=$(python3 "$PORT/tools/count-colours.py" "$DIMPREVIEW_RETURN_PNG") || fail "the dimpreview return PNG could not be parsed"
+    echo "parsed dimpreview return frame (Nether again, aim NB, no click): $dimpreview_return_count"
+    dimpreview_return_cyan=$(field cyan "$dimpreview_return_count")
+    dimpreview_twin_count=$(python3 "$PORT/tools/count-colours.py" "$DIMPREVIEW_TWIN_PNG") || fail "the previewtwin PNG could not be parsed"
+    echo "parsed dimpreview twin frame (Nether again after the End click, aim NB, no click): $dimpreview_twin_count"
+    dimpreview_twin_cyan=$(field cyan "$dimpreview_twin_count")
+    dimpreview_distinct_end_count=$(python3 "$PORT/tools/count-colours.py" "$DIMPREVIEW_DISTINCT_END_PNG") || fail "the distincttwin in-End control PNG could not be parsed"
+    echo "parsed dimpreview distinct End control frame (End, fresh A at NA coords, aim NB, no click): $dimpreview_distinct_end_count"
+    dimpreview_distinct_end_cyan=$(field cyan "$dimpreview_distinct_end_count")
+    dimpreview_distinct_count=$(python3 "$PORT/tools/count-colours.py" "$DIMPREVIEW_DISTINCT_PNG") || fail "the distincttwin PNG could not be parsed"
+    echo "parsed dimpreview distinct frame (Nether again after the End NA-coords click, aim NB, no click, A!=NB): $dimpreview_distinct_count"
+    dimpreview_distinct_cyan=$(field cyan "$dimpreview_distinct_count")
+    dimpreview_endreentry_count=$(python3 "$PORT/tools/count-colours.py" "$DIMPREVIEW_ENDREENTRY_PNG") || fail "the endreentry PNG could not be parsed"
+    echo "parsed dimpreview endreentry frame (End re-entry, End-tagged A at NA coords kept across the Nether sojourn, aim End NB, no click on the re-entry aim): $dimpreview_endreentry_count"
+    dimpreview_endreentry_cyan=$(field cyan "$dimpreview_endreentry_count")
+    dimpreview_endpreviewtwin_count=$(python3 "$PORT/tools/count-colours.py" "$DIMPREVIEW_ENDPREVIEWTWIN_PNG") || fail "the endpreviewtwin PNG could not be parsed"
+    echo "parsed dimpreview endpreviewtwin frame (End re-entry after the intervening Nether click at NA, aim End NB, no click on the re-entry aim): $dimpreview_endpreviewtwin_count"
+    dimpreview_endpreviewtwin_cyan=$(field cyan "$dimpreview_endpreviewtwin_count")
+    dimpreview_endfin_count=$(python3 "$PORT/tools/count-colours.py" "$DIMPREVIEW_ENDFIN_PNG") || fail "the endfin finished-control PNG could not be parsed"
+    echo "parsed dimpreview endfin finished-control frame (End, finished NA->NB box, aim centre, no click): $dimpreview_endfin_count"
+    dimpreview_endfin_cyan=$(field cyan "$dimpreview_endfin_count")
+    dimpreview_endfin_nether_count=$(python3 "$PORT/tools/count-colours.py" "$DIMPREVIEW_ENDFIN_NETHER_PNG") || fail "the endfin Nether centre-aim PNG could not be parsed"
+    echo "parsed dimpreview endfin Nether frame (Nether at the same coords, aim centre, no click on the aim): $dimpreview_endfin_nether_count"
+    dimpreview_endfin_nether_cyan=$(field cyan "$dimpreview_endfin_nether_count")
+    dimpreview_endfin_return_count=$(python3 "$PORT/tools/count-colours.py" "$DIMPREVIEW_ENDFIN_RETURN_PNG") || fail "the endfin re-entry PNG could not be parsed"
+    echo "parsed dimpreview endfin re-entry frame (End re-entry, End-finished NA->NB box kept across the Nether sojourn, aim centre, no click on the re-entry aim): $dimpreview_endfin_return_count"
+    dimpreview_endfin_return_cyan=$(field cyan "$dimpreview_endfin_return_count")
+    dimpreview_endfintwin_count=$(python3 "$PORT/tools/count-colours.py" "$DIMPREVIEW_ENDFINTWIN_PNG") || fail "the endfintwin re-entry PNG could not be parsed"
+    echo "parsed dimpreview endfintwin re-entry frame (End re-entry after the intervening Nether click at NA, aim centre, no click on the re-entry aim): $dimpreview_endfintwin_count"
+    dimpreview_endfintwin_cyan=$(field cyan "$dimpreview_endfintwin_count")
+    if [ "$SELFTEST" = 1 ]; then
+        [ "$dimpreview_pre_cyan" -lt 40 ] && [ "$dimpreview_stale_cyan" -lt 40 ] && [ "$dimpreview_return_cyan" -lt 40 ] && [ "$dimpreview_twin_cyan" -lt 40 ] && [ "$dimpreview_distinct_end_cyan" -lt 40 ] && [ "$dimpreview_distinct_cyan" -lt 40 ] && [ "$dimpreview_endreentry_cyan" -lt 40 ] && [ "$dimpreview_endpreviewtwin_cyan" -lt 40 ] && [ "$dimpreview_endfin_cyan" -lt 40 ] && [ "$dimpreview_endfin_nether_cyan" -lt 40 ] && [ "$dimpreview_endfin_return_cyan" -lt 40 ] && [ "$dimpreview_endfintwin_cyan" -lt 40 ] \
+            || fail "SELFTEST skipped the submits but the dimpreview frames still carry CYAN (preview-control cyan=$dimpreview_pre_cyan; End aim cyan=$dimpreview_stale_cyan; return cyan=$dimpreview_return_cyan; twin cyan=$dimpreview_twin_cyan; distinct End control cyan=$dimpreview_distinct_end_cyan; distinct return cyan=$dimpreview_distinct_cyan; End re-entry cyan=$dimpreview_endreentry_cyan; End-preview twin re-entry cyan=$dimpreview_endpreviewtwin_cyan; End finished control cyan=$dimpreview_endfin_cyan; End-finished Nether centre aim cyan=$dimpreview_endfin_nether_cyan; End-finished re-entry cyan=$dimpreview_endfin_return_cyan; End-finished twin re-entry cyan=$dimpreview_endfintwin_cyan): the counter is not measuring the draw"
+        for fam in yellow magenta orange lime pink light_blue purple brown blue green red; do
+            v=$(field "$fam" "$dimpreview_pre_count")
+            [ "$v" -lt 40 ] \
+                || fail "SELFTEST skipped the submits but the dimpreview preview-control frame carries $v $fam pixels (expected < 40; frame: $dimpreview_pre_count)"
+            v=$(field "$fam" "$dimpreview_stale_count")
+            [ "$v" -lt 40 ] \
+                || fail "SELFTEST skipped the submits but the dimpreview End aim frame carries $v $fam pixels (expected < 40; frame: $dimpreview_stale_count)"
+            v=$(field "$fam" "$dimpreview_return_count")
+            [ "$v" -lt 40 ] \
+                || fail "SELFTEST skipped the submits but the dimpreview return frame carries $v $fam pixels (expected < 40; frame: $dimpreview_return_count)"
+            v=$(field "$fam" "$dimpreview_twin_count")
+            [ "$v" -lt 40 ] \
+                || fail "SELFTEST skipped the submits but the previewtwin frame carries $v $fam pixels (expected < 40; frame: $dimpreview_twin_count)"
+            v=$(field "$fam" "$dimpreview_distinct_end_count")
+            [ "$v" -lt 40 ] \
+                || fail "SELFTEST skipped the submits but the distincttwin in-End control frame carries $v $fam pixels (expected < 40; frame: $dimpreview_distinct_end_count)"
+            v=$(field "$fam" "$dimpreview_distinct_count")
+            [ "$v" -lt 40 ] \
+                || fail "SELFTEST skipped the submits but the distincttwin frame carries $v $fam pixels (expected < 40; frame: $dimpreview_distinct_count)"
+            v=$(field "$fam" "$dimpreview_endreentry_count")
+            [ "$v" -lt 40 ] \
+                || fail "SELFTEST skipped the submits but the endreentry frame carries $v $fam pixels (expected < 40; frame: $dimpreview_endreentry_count)"
+            v=$(field "$fam" "$dimpreview_endpreviewtwin_count")
+            [ "$v" -lt 40 ] \
+                || fail "SELFTEST skipped the submits but the endpreviewtwin frame carries $v $fam pixels (expected < 40; frame: $dimpreview_endpreviewtwin_count)"
+            v=$(field "$fam" "$dimpreview_endfin_count")
+            [ "$v" -lt 40 ] \
+                || fail "SELFTEST skipped the submits but the endfin finished-control frame carries $v $fam pixels (expected < 40; frame: $dimpreview_endfin_count)"
+            v=$(field "$fam" "$dimpreview_endfin_nether_count")
+            [ "$v" -lt 40 ] \
+                || fail "SELFTEST skipped the submits but the endfin Nether centre-aim frame carries $v $fam pixels (expected < 40; frame: $dimpreview_endfin_nether_count)"
+            v=$(field "$fam" "$dimpreview_endfin_return_count")
+            [ "$v" -lt 40 ] \
+                || fail "SELFTEST skipped the submits but the endfin re-entry frame carries $v $fam pixels (expected < 40; frame: $dimpreview_endfin_return_count)"
+            v=$(field "$fam" "$dimpreview_endfintwin_count")
+            [ "$v" -lt 40 ] \
+                || fail "SELFTEST skipped the submits but the endfintwin re-entry frame carries $v $fam pixels (expected < 40; frame: $dimpreview_endfintwin_count)"
+        done
+        echo "selftest observation (dimpreview): with submit_custom_geometry skipped no frame holds CYAN (preview-control cyan=$dimpreview_pre_cyan; End aim cyan=$dimpreview_stale_cyan; return cyan=$dimpreview_return_cyan; twin cyan=$dimpreview_twin_cyan; distinct End control cyan=$dimpreview_distinct_end_cyan; distinct return cyan=$dimpreview_distinct_cyan; End re-entry cyan=$dimpreview_endreentry_cyan; End-preview twin re-entry cyan=$dimpreview_endpreviewtwin_cyan; End finished control cyan=$dimpreview_endfin_cyan; End-finished Nether centre aim cyan=$dimpreview_endfin_nether_cyan; End-finished re-entry cyan=$dimpreview_endfin_return_cyan; End-finished twin re-entry cyan=$dimpreview_endfintwin_cyan), every other saturated family < 40"
+        echo "FAIL: SELFTEST: the dimpreview draw was skipped and no frame carried CYAN, so the inverted assertion fails as required"
+        exit 1
+    fi
+    [ "$dimpreview_pre_cyan" -ge 40 ] \
+        || fail "the dimpreview preview-control frame (Nether, aim NB, no click) put only $dimpreview_pre_cyan CYAN pixels on screen (expected >= 40; frame: $dimpreview_pre_count) -- with only NA committed, the live preview must draw"
+    [ "$dimpreview_return_cyan" -ge 40 ] \
+        || fail "PREVIEW DID NOT RETURN: the dimpreview return frame (Nether again, dimension asserted minecraft:the_nether, crosshair on NB (-105,3,-105), no click since the preview control) put only $dimpreview_return_cyan CYAN pixels on screen (expected >= 40, comparable to the same-run preview control cyan=$dimpreview_pre_cyan; frame: $dimpreview_return_count) -- the pending session was lost on the round trip, not merely draw-gated"
+    for fam in yellow magenta orange lime pink light_blue purple brown blue green red; do
+        v=$(field "$fam" "$dimpreview_pre_count")
+        [ "$v" -lt 40 ] \
+            || fail "the dimpreview preview-control frame carries $v $fam pixels besides cyan=$dimpreview_pre_cyan (expected < 40; frame: $dimpreview_pre_count)"
+        v=$(field "$fam" "$dimpreview_stale_count")
+        [ "$v" -lt 40 ] \
+            || fail "the dimpreview End aim frame carries $v $fam pixels besides cyan=$dimpreview_stale_cyan (expected < 40; frame: $dimpreview_stale_count)"
+        v=$(field "$fam" "$dimpreview_return_count")
+        [ "$v" -lt 40 ] \
+            || fail "the dimpreview return frame carries $v $fam pixels besides cyan=$dimpreview_return_cyan (expected < 40; frame: $dimpreview_return_count)"
+        v=$(field "$fam" "$dimpreview_distinct_end_count")
+        [ "$v" -lt 40 ] \
+            || fail "the distincttwin in-End control frame carries $v $fam pixels besides cyan=$dimpreview_distinct_end_cyan (expected < 40; frame: $dimpreview_distinct_end_count)"
+        v=$(field "$fam" "$dimpreview_endreentry_count")
+        [ "$v" -lt 40 ] \
+            || fail "the endreentry frame carries $v $fam pixels besides cyan=$dimpreview_endreentry_cyan (expected < 40; frame: $dimpreview_endreentry_count)"
+        v=$(field "$fam" "$dimpreview_endpreviewtwin_count")
+        [ "$v" -lt 40 ] \
+            || fail "the endpreviewtwin frame carries $v $fam pixels besides cyan=$dimpreview_endpreviewtwin_cyan (expected < 40; frame: $dimpreview_endpreviewtwin_count)"
+        v=$(field "$fam" "$dimpreview_endfin_count")
+        [ "$v" -lt 40 ] \
+            || fail "the endfin finished-control frame carries $v $fam pixels besides cyan=$dimpreview_endfin_cyan (expected < 40; frame: $dimpreview_endfin_count)"
+        v=$(field "$fam" "$dimpreview_endfin_return_count")
+        [ "$v" -lt 40 ] \
+            || fail "the endfin re-entry frame carries $v $fam pixels besides cyan=$dimpreview_endfin_return_cyan (expected < 40; frame: $dimpreview_endfin_return_count)"
+    done
+    [ "$dimpreview_stale_cyan" -lt 40 ] \
+        || fail "STALE PREVIEW IN THE WRONG DIMENSION: the dimpreview End aim frame (dimension asserted minecraft:the_end, crosshair on the End stone at NB's coords (-105,3,-105), no click) carries CYAN=$dimpreview_stale_cyan pixels (expected 0, < 40 asserted; the same-run Nether preview control measured cyan=$dimpreview_pre_cyan for the identical unchecked geometry) -- the unfinished Nether preview still draws in the End, whereas upstream renders a box only in its own dimension (MeasurementBox.java:85-86); frame: $dimpreview_stale_count"
+    [ "$dimpreview_twin_cyan" -eq 0 ] \
+        || fail "PREVIEW REDREW AFTER THE INTERVENING CLICK: the previewtwin post-click return frame (Nether again, dimension asserted minecraft:the_nether, identical stand (-104.5,2,-100.5), crosshair on NB (-105,3,-105), NO click on the return aim, bar '$dimpreview_twin_bar') carries CYAN=$dimpreview_twin_cyan pixels (expected exactly 0; the no-click returntrip return from this identical stand measured cyan=$dimpreview_return_cyan in this run, 1657-2038 in the returntrip slice) -- the End click ('$dimpreview_twin_click_bar') should have retagged/cleared the unfinished Nether preview, so nothing may redraw; frame: $dimpreview_twin_count"
+    for fam in yellow magenta orange lime pink light_blue purple blue green red; do
+        v=$(field "$fam" "$dimpreview_twin_count")
+        [ "$v" -eq 0 ] \
+            || fail "the previewtwin frame carries $v $fam pixels besides cyan=0 (expected exactly 0 for every other saturated family; frame: $dimpreview_twin_count)"
+    done
+    dimpreview_twin_brown=$(field brown "$dimpreview_twin_count")
+    [ "$dimpreview_twin_brown" -lt 40 ] \
+        || fail "the previewtwin frame carries $dimpreview_twin_brown brown pixels (held-tape pose artifact, expected < 40 as in every frame; frame: $dimpreview_twin_count)"
+    [ "$dimpreview_distinct_end_cyan" -ge 40 ] \
+        || fail "DISTINCT IN-END CONTROL MISSING: the distincttwin in-End control frame (dimension asserted minecraft:the_end, fresh A at NA coords (-100,1,-100) read back as stone and clicked for '$dimpreview_distinct_click_bar', crosshair on the End NB stone (-105,3,-105), NO click on the aim, bar '$dimpreview_distinct_end_bar') carries only CYAN=$dimpreview_distinct_end_cyan pixels (expected >= 40 -- the identical CYAN [6,3,6] NA->NB box now legitimately drawn in the End, as the same-run Nether preview control measured cyan=$dimpreview_pre_cyan; frame: $dimpreview_distinct_end_count) -- without this control the post-click 0 below proves nothing"
+    [ "$dimpreview_distinct_cyan" -eq 0 ] \
+        || fail "DISTINCT-PREVIEW REDREW AFTER THE INTERVENING CLICK: the distincttwin post-click return frame (Nether again, dimension asserted minecraft:the_nether, identical stand (-104.5,2,-100.5), crosshair on NB (-105,3,-105), NO click on the return aim, bar '$dimpreview_distinct_bar') carries CYAN=$dimpreview_distinct_cyan pixels (expected exactly 0; A (-100,1,-100) != NB (-105,3,-105) so zero-length cannot explain it; the in-End control measured cyan=$dimpreview_distinct_end_cyan and the same-run preview control cyan=$dimpreview_pre_cyan, and the no-click returntrip return from this identical stand measured cyan=$dimpreview_return_cyan in this run) -- the End click at NA's coords ('$dimpreview_distinct_click_bar') should have retagged/cleared the unfinished Nether preview, so nothing may redraw; frame: $dimpreview_distinct_count"
+    for fam in yellow magenta orange lime pink light_blue purple blue green red; do
+        v=$(field "$fam" "$dimpreview_distinct_count")
+        [ "$v" -eq 0 ] \
+            || fail "the distincttwin frame carries $v $fam pixels besides cyan=0 (expected exactly 0 for every other saturated family; frame: $dimpreview_distinct_count)"
+    done
+    dimpreview_distinct_brown=$(field brown "$dimpreview_distinct_count")
+    [ "$dimpreview_distinct_brown" -lt 40 ] \
+        || fail "the distincttwin frame carries $dimpreview_distinct_brown brown pixels (held-tape pose artifact, expected < 40 as in every frame; frame: $dimpreview_distinct_count)"
+    [ "$dimpreview_endreentry_cyan" -ge 40 ] \
+        || fail "END-REENTRY PREVIEW DID NOT RETURN: the endreentry frame (End re-entry to the identical stand (-104.5,2,-100.5), dimension asserted minecraft:the_end, End NA (-100,1,-100)/NB (-105,3,-105) stones read back as stone before the aim, crosshair on the End NB stone (-105,3,-105), NO click on the re-entry aim, bar '$dimpreview_endreentry_bar') carries CYAN=$dimpreview_endreentry_cyan pixels (expected >= 40, comparable to the same-run in-End distinct control cyan=$dimpreview_distinct_end_cyan from the identical stand/aim, distincttwin slice measured 1652 there; contrast the distinct Nether frame cyan=$dimpreview_distinct_cyan=0 with no click since the End NA click ('$dimpreview_distinct_click_bar')) -- the End-tagged session was dropped across the Nether sojourn, not merely draw-gated (a defect: TDD fix + bump); frame: $dimpreview_endreentry_count"
+    [ "$dimpreview_endpreviewtwin_cyan" -eq 0 ] \
+        || fail "END-PREVIEW REDREW AFTER THE INTERVENING CLICK: the endpreviewtwin frame (End re-entry to the identical preview stand (-104.5,2,-100.5), dimension asserted minecraft:the_end, End NA (-100,1,-100)/NB (-105,3,-105) stones read back as stone before the aim, crosshair on the End NB stone (-105,3,-105), NO click on the re-entry aim, bar '$dimpreview_endpreviewtwin_bar') carries CYAN=$dimpreview_endpreviewtwin_cyan pixels (expected exactly 0; contrast the no-click re-entry cyan=$dimpreview_endreentry_cyan from this identical stand/aim measured just before in this run, 1509-2029 in prior slices, with the intervening Nether click at NA (-100,1,-100) reading '$dimpreview_endpreviewtwin_click_bar') -- the Nether click should have retagged/cleared the End-tagged unfinished preview, so nothing may redraw (a defect: TDD fix + bump); frame: $dimpreview_endpreviewtwin_count"
+    for fam in yellow magenta orange lime pink light_blue purple blue green red; do
+        v=$(field "$fam" "$dimpreview_endpreviewtwin_count")
+        [ "$v" -eq 0 ] \
+            || fail "the endpreviewtwin frame carries $v $fam pixels besides cyan=0 (expected exactly 0 for every other saturated family; frame: $dimpreview_endpreviewtwin_count)"
+    done
+    dimpreview_endpreviewtwin_brown=$(field brown "$dimpreview_endpreviewtwin_count")
+    [ "$dimpreview_endpreviewtwin_brown" -lt 40 ] \
+        || fail "the endpreviewtwin frame carries $dimpreview_endpreviewtwin_brown brown pixels (held-tape pose artifact, expected < 40 as in every frame; frame: $dimpreview_endpreviewtwin_count)"
+    [ "$dimpreview_endfin_cyan" -ge 40 ] \
+        || fail "END-FINISHED CONTROL MISSING: the endfin finished-control frame (dimension asserted minecraft:the_end, End NA (-100,1,-100)/NB (-105,3,-105) finished in the End for '$dimpreview_endfin_finish_bar' after a fresh NA click ('$dimpreview_endfin_a_bar') and the pre-clear ('$dimpreview_endfin_preclear_bar'), stones read back as stone before the aim, stand (-102.5,3,-94.5) aimed at the centre [-102.0,2.5,-102.0], NO click on the aim, bar '$dimpreview_endfin_control_bar') carries only CYAN=$dimpreview_endfin_cyan pixels (expected >= 40 -- the identical CYAN [6,3,6] NA->NB box legitimately drawn in the End where it was finished, as the dimreset finished frame measured in the Nether from this identical stand; frame: $dimpreview_endfin_count) -- without this control the Nether 0 and re-entry counts below prove nothing"
+    [ "$dimpreview_endfin_nether_cyan" -eq 0 ] \
+        || fail "END-FINISHED BOX DREW IN THE NETHER: the endfin Nether centre-aim frame (dimension asserted minecraft:the_nether, same coords (-102.5,3,-94.5), aimed at the centre [-102.0,2.5,-102.0], NO click on the aim, bar '$dimpreview_endfin_nether_bar') carries CYAN=$dimpreview_endfin_nether_cyan pixels (expected exactly 0; the same-run End finished control measured cyan=$dimpreview_endfin_cyan from this identical stand/aim) -- the End-tagged finished box should be gated out in the Nether (upstream renders a box only in its own dimension, MeasurementBox.java:85-86); frame: $dimpreview_endfin_nether_count"
+    for fam in yellow magenta orange lime pink light_blue purple blue green red; do
+        v=$(field "$fam" "$dimpreview_endfin_nether_count")
+        [ "$v" -eq 0 ] \
+            || fail "the endfin Nether centre-aim frame carries $v $fam pixels besides cyan=0 (expected exactly 0 for every other saturated family; frame: $dimpreview_endfin_nether_count)"
+    done
+    dimpreview_endfin_nether_brown=$(field brown "$dimpreview_endfin_nether_count")
+    [ "$dimpreview_endfin_nether_brown" -lt 40 ] \
+        || fail "the endfin Nether centre-aim frame carries $dimpreview_endfin_nether_brown brown pixels (held-tape pose artifact, expected < 40 as in every frame; frame: $dimpreview_endfin_nether_count)"
+    [ "$dimpreview_endfin_return_cyan" -ge 40 ] \
+        || fail "END-FINISHED BOX DID NOT RETURN: the endfin re-entry frame (End re-entry to the identical stand (-102.5,3,-94.5), dimension asserted minecraft:the_end, End NA (-100,1,-100)/NB (-105,3,-105) stones read back as stone before the aim, aimed at the centre [-102.0,2.5,-102.0], NO click on the re-entry aim, bar '$dimpreview_endfin_return_bar') carries CYAN=$dimpreview_endfin_return_cyan pixels (expected >= 40, comparable to the same-run End finished control cyan=$dimpreview_endfin_cyan from the identical stand/aim; contrast the Nether centre-aim frame cyan=$dimpreview_endfin_nether_cyan=0 with no click since the End finish ('$dimpreview_endfin_finish_bar')) -- the End-tagged finished session was dropped across the Nether sojourn, not merely draw-gated (a defect: TDD fix + bump); frame: $dimpreview_endfin_return_count"
+    [ "$dimpreview_endfintwin_cyan" -eq 0 ] \
+        || fail "END-FINISHED BOX REDREW AFTER THE INTERVENING CLICK: the endfintwin re-entry frame (End re-entry to the identical stand (-102.5,3,-94.5), dimension asserted minecraft:the_end, End NA (-100,1,-100)/NB (-105,3,-105) stones read back as stone before the aim, aimed at the centre [-102.0,2.5,-102.0], NO click on the re-entry aim, bar '$dimpreview_endfintwin_bar') carries CYAN=$dimpreview_endfintwin_cyan pixels (expected exactly 0; contrast the same-run End finished control cyan=$dimpreview_endfin_cyan and the no-click re-entry cyan=$dimpreview_endfin_return_cyan from this identical stand/aim, with the intervening Nether click at NA (-100,1,-100) reading '$dimpreview_endfintwin_click_bar') -- the Nether click should have retagged/cleared the End-tagged finished box, so nothing may redraw (a defect: TDD fix + bump); frame: $dimpreview_endfintwin_count"
+    for fam in yellow magenta orange lime pink light_blue purple blue green red; do
+        v=$(field "$fam" "$dimpreview_endfintwin_count")
+        [ "$v" -eq 0 ] \
+            || fail "the endfintwin re-entry frame carries $v $fam pixels besides cyan=0 (expected exactly 0 for every other saturated family; frame: $dimpreview_endfintwin_count)"
+    done
+    dimpreview_endfintwin_brown=$(field brown "$dimpreview_endfintwin_count")
+    [ "$dimpreview_endfintwin_brown" -lt 40 ] \
+        || fail "the endfintwin re-entry frame carries $dimpreview_endfintwin_brown brown pixels (held-tape pose artifact, expected < 40 as in every frame; frame: $dimpreview_endfintwin_count)"
+    echo "DIMPREVIEW: with only NA committed in the Nether, aiming at NB previewed CYAN ($dimpreview_pre_cyan pixels, bar still only '$dimpreview_pre_bar'); in the End at the same coords (dimension asserted the_end, stone at NB's coords read back, crosshair on it, no click) CYAN is $dimpreview_stale_cyan (expected 0) -- the unfinished preview does not draw across dimensions; on return to the Nether (dimension asserted the_nether, aim NB, no click, bar '$dimpreview_return_bar') CYAN is $dimpreview_return_cyan (>= 40, comparable to the control) -- the session was kept and only the draw was gated; clicking NB in the Nether then read '$dimpreview_end_bar'; after a fresh unfinished NA ('$dimpreview_twin_a_bar') and the intervening End click ('$dimpreview_twin_click_bar'), the post-click return to the identical Nether stand (dimension asserted the_nether, aim NB, no click, bar '$dimpreview_twin_bar') reads CYAN exactly 0, every other saturated family 0 (brown=$dimpreview_twin_brown) -- the twin stays gone (contrast the no-click returntrip return, cyan 1657-2038 from this stand); the distinct-coords cycle then read: fresh NA ('$dimpreview_distinct_a_bar'), End click at NA coords ('$dimpreview_distinct_click_bar'), in-End aim at NB without clicking CYAN $dimpreview_distinct_end_cyan (>= 40, bar '$dimpreview_distinct_end_bar' -- the identical box legitimately drawn in the End), post-click return to the identical Nether stand (dimension asserted the_nether, aim NB, no click, bar '$dimpreview_distinct_bar') CYAN exactly 0, every other saturated family 0 (brown=$dimpreview_distinct_brown) -- A != NB here, so zero-length cannot explain it (contrast the same-run preview control $dimpreview_pre_cyan and the no-click return $dimpreview_return_cyan); the endreentry leg then teleported BACK to the End stand (dimension asserted the_end, End NA/NB stones read back as stone before the aim, crosshair on the End NB stone, NO click on the re-entry aim, bar '$dimpreview_endreentry_bar') and read CYAN $dimpreview_endreentry_cyan (>= 40, comparable to the same-run in-End distinct control $dimpreview_distinct_end_cyan) -- the End-tagged session was kept across the Nether sojourn, only its draw was gated (contrast the distinct Nether frame's exactly 0 with no click since the End NA click); this re-entry ran BEFORE the restore below removed the End platform, so the stones read back were the distinct cycle's own; the endfinishedreturn leg then ran its adapted pre-clear ('$dimpreview_endfin_preclear_bar'), clicked End NA ('$dimpreview_endfin_a_bar') and End NB ('$dimpreview_endfin_finish_bar'), read the End finished control (dimension asserted the_end, NA/NB read back before the aim, centre aim without clicking, bar '$dimpreview_endfin_control_bar') CYAN $dimpreview_endfin_cyan (>= 40), the Nether centre aim at the same coords (dimension asserted the_nether, NO click on the aim, bar '$dimpreview_endfin_nether_bar') CYAN exactly 0 with every other saturated family 0 (brown=$dimpreview_endfin_nether_brown), and the End re-entry (dimension asserted the_end, NA/NB read back before the aim, centre aim without clicking, bar '$dimpreview_endfin_return_bar') CYAN $dimpreview_endfin_return_cyan (>= 40, comparable to the same-run End finished control) -- the End-tagged finished box was kept across the Nether sojourn, only its draw was gated (contrast the Nether frame's exactly 0 with no click since the End finish); this leg also ran BEFORE the restore below removed the End platform; the endfinishedtwin cycle then clicked Nether NA at distinct coords ('$dimpreview_endfintwin_click_bar'), teleported BACK to the identical End finished stand (dimension asserted the_end, End NA/NB read back before the aim, centre aim without clicking, bar '$dimpreview_endfintwin_bar') and read CYAN exactly 0 with every other saturated family 0 (brown=$dimpreview_endfintwin_brown) -- the intervening Nether click retagged/cleared the End-tagged finished box (contrast the no-click re-entry cyan=$dimpreview_endfin_return_cyan from this identical stand); the twin also ran BEFORE the restore below removed the End platform; earlier in this run the endpreviewtwin cycle had clicked Nether NA at distinct coords ('$dimpreview_endpreviewtwin_click_bar'), teleported BACK to the identical End preview stand (dimension asserted the_end, End NA/NB read back before the aim, crosshair on the End NB stone without clicking, bar '$dimpreview_endpreviewtwin_bar') and read CYAN exactly 0 with every other saturated family 0 (brown=$dimpreview_endpreviewtwin_brown) -- the intervening Nether click retagged/cleared the End-tagged unfinished preview (contrast the no-click re-entry cyan=$dimpreview_endreentry_cyan from this identical stand measured just before); the endfin pre-clear that follows is the twin's explicit restore, reading '$dimpreview_endfin_preclear_bar' (its click-time dimension change cleared the twin's Nether-tagged fresh A before the pop)"
+    # Restore the only-End-A state the dimension-reset leg below
+    # expects, explicitly (endfinishedtwin restore): the session now
+    # holds the endfintwin's fresh unfinished Nether A at NA's coords
+    # -- the intervening Nether click already cleared/retagged the
+    # finished End box (that retagging is this slice's assertion).
+    # So, as before: teleport to the End NA click stand and
+    # sneak-click the End NA stone; the click-time dimension change
+    # clears the Nether-tagged session first (`apply_click`), so the
+    # sneak pop finds nothing and reads `No measurement to clear`
+    # (asserted) -- the explicit restore clear, adapted to the
+    # post-twin state. Then restart point A (100,64,100) in the End
+    # arena via cli_click, and remove the End platform (NA stone and
+    # the endfin stand stone too) so the dimbox sub-leg's void
+    # frames stay void. No NB Distance click follows the distinct
+    # frame -- this restore path replaces it.
+    # (The endreentry, endfin and endfintwin legs above ran before
+    # this removal, while the NA/NB stones still stood to be read
+    # back.)
+    ctl command "execute in minecraft:the_end run tp @s -99.5 1 -98.5" >/dev/null
+    ctl wait 2
+    echo "dimpreview restore dimension asserted before the sneak-clear: $(ctl state | jq -r '.dimension // "?"')"
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_end" ] \
+        || fail "the player is not in the End for the dimpreview restore clear (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    ctl key shift down >/dev/null
+    ctl wait 3
+    [ "$(sneaking)" = "true" ] || fail "the player is not sneaking (dimpreview-leg restore clear)"
+    ctl interact -100 1 -100 south >/dev/null || fail "cannot sneak-click the End NA stone (dimpreview-leg restore clear)"
+    ctl wait 3
+    ctl key shift up >/dev/null
+    ctl wait 2
+    dimpreview_cleared=$(action_bar)
+    echo "action bar after sneak-clicking the End NA stone in the End (dimpreview restore; the twin's Nether click retagged/cleared the finished box, and this click-time dimension change clears the Nether-tagged unfinished A before the pop): $dimpreview_cleared"
+    [ "$dimpreview_cleared" = "No measurement to clear" ] || fail "the dimpreview restore clear read '$dimpreview_cleared', expected 'No measurement to clear' (the endfintwin Nether click already retagged/cleared the finished End box, and this End sneak-click's dimension change clears the Nether unfinished A before the pop finds nothing)"
+    cli_click 100 100
+    dimpreview_restore_bar=$(action_bar)
+    echo "action bar after restarting point A in the End arena (dimpreview restore): $dimpreview_restore_bar"
+    [ "$dimpreview_restore_bar" = "Point A: 100 64 100" ] \
+        || fail "the dimpreview restore read '$dimpreview_restore_bar', expected 'Point A: 100 64 100'"
+    ctl command "execute in minecraft:the_end run tp @s -104.5 1 -100.5" >/dev/null
+    ctl wait 2
+    ctl command "execute in minecraft:the_end run setblock -100 1 -100 minecraft:air" >/dev/null
+    ctl command "execute in minecraft:the_end run setblock -105 3 -105 minecraft:air" >/dev/null
+    ctl command "execute in minecraft:the_end run setblock -105 1 -101 minecraft:air" >/dev/null
+    ctl command "execute in minecraft:the_end run setblock -103 2 -95 minecraft:air" >/dev/null
+    ctl command "execute in minecraft:the_end run fill -108 0 -108 -99 0 -99 minecraft:air" >/dev/null
+    ctl wait 4
+    echo "dimpreview restore: post-twin session restore-clicked in the End ('$dimpreview_cleared' -- the endfintwin Nether click had already retagged/cleared the finished box, and this click-time dimension change cleared the Nether unfinished A before the pop), point A restarted in the End ('$dimpreview_restore_bar') and the End platform (NA stone and endfin stand stone included) removed, restoring exactly the only-A state the dimension-reset leg expects"
+fi
+
+# ---------------------------------------------------------------------------
 # Dimension-change session reset (CONFIGURED=2 only): the offscreen leg
-# above committed only End A (100,64,100) in `minecraft:the_end`
+# above committed only End A (100,64,100) in `minecraft:the_end`, and the
+# dimpreview leg above restored exactly that only-A state after its
+# cross-dimension preview check
 # (`src/lib.rs:332-352`: a click in another dimension than the session's
 # starts clean). Teleport to the Nether arena WITHOUT clearing and click
 # NA (-100,1,-100): the bar must read a fresh `Point A: -100 1 -100`.
@@ -393,7 +1783,7 @@ centre_dist() {
 # the NA click -- that omission is the leg. Both captures carry the
 # bounded pose retry (re-aim + short wait, <=6 captures, final frame
 # asserted with unchanged thresholds; the preview's bar is read before
-# its screenshot). This leg runs first under CONFIGURED=2 so its
+# its screenshot). This leg runs second under CONFIGURED=2 so its
 # SELFTEST exit is its own verdict; afterwards the dimbox sub-leg
 # teleports back to the End at the finished box's coords before any
 # click (the finished box must not draw there) and clicks End A, NB/NA
@@ -401,13 +1791,34 @@ centre_dist() {
 # state the nether leg below expects (it sneak-clears that interim A).
 # (Its PNG variables are DIMRESET_*: never reuse another leg's variable
 # names -- the faraway collision lesson.)
+# Finished-return extension (this slice): inside the dimbox sub-leg,
+# after the End pre-click frame and BEFORE the End A click, the player
+# teleports back to the Nether finished stand (-102.5,3,-94.5,
+# dimension asserted `minecraft:the_nether`) and aims at the centre
+# [-102.0,2.5,-102.0] without clicking -- CYAN must be >= 40 again,
+# comparable to the same-run dimreset finished control; only then does
+# the End A click proceed. No click or clear happens between the
+# finish, the End aim and the Nether return aim -- that omission is
+# the assertion, and its PNG variable is DIMBOX_RETURN_PNG.
+# Counterfactual-twin extension (finishedtwin slice): after the End A
+# click and its after-frame, teleport BACK to the same Nether finished
+# stand (-102.5,3,-94.5, dimension asserted `minecraft:the_nether`)
+# and aim at the centre [-102.0, 2.5, -102.0] WITHOUT clicking: cyan
+# must be exactly **0** (the intervening End click retagged the
+# mirror and cleared the finished Nether box) -- contrast the
+# no-click return above, which this same stand measured at 3141 in
+# the finishedreturn slice. Post-click return bar: the End
+# `Point A: 100 64 100` or empty (60-tick expiry), never the finish
+# `Distance: 7.3 ...`. Its PNG variable is DIMBOX_TWIN_PNG.
 # ---------------------------------------------------------------------------
 if [ "$CONFIGURED" = 2 ]; then
     DIMRESET_PREVIEW_PNG=${DIMRESET_PREVIEW_PNG:-$EVIDENCE/box-dimreset-preview.png}
     DIMRESET_PNG=${DIMRESET_PNG:-$EVIDENCE/box-dimreset-finished.png}
     DIMBOX_STALE_PNG=${DIMBOX_STALE_PNG:-$EVIDENCE/box-dimbox-stale.png}
+    DIMBOX_RETURN_PNG=${DIMBOX_RETURN_PNG:-$EVIDENCE/box-dimbox-return.png}
     DIMBOX_AFTER_PNG=${DIMBOX_AFTER_PNG:-$EVIDENCE/box-dimbox-after.png}
-    echo "== dimension-reset leg (first CONFIGURED=2 leg): only End A (100,64,100) is committed, NO clear; teleport to the sealed Nether arena and click NA (-100,1,-100) -- a fresh 'Point A: -100 1 -100' proves the dimension change dropped the End session, whereas a stale session would read 'Distance: 289.8 blocks (X: 200, Y: 63, Z: 200)' (sqrt(200^2+63^2+200^2)=289.774...); then aim at NB without clicking (preview CYAN), read the bar, then click NB to finish (Distance 7.3, X: 5, Y: 2, Z: 5) =="
+    DIMBOX_TWIN_PNG=${DIMBOX_TWIN_PNG:-$EVIDENCE/box-dimbox-twin.png}
+    echo "== dimension-reset leg (second CONFIGURED=2 leg): only End A (100,64,100) is committed (restored by the dimpreview leg above), NO clear; teleport to the sealed Nether arena and click NA (-100,1,-100) -- a fresh 'Point A: -100 1 -100' proves the dimension change dropped the End session, whereas a stale session would read 'Distance: 289.8 blocks (X: 200, Y: 63, Z: 200)' (sqrt(200^2+63^2+200^2)=289.774...); then aim at NB without clicking (preview CYAN), read the bar, then click NB to finish (Distance 7.3, X: 5, Y: 2, Z: 5) =="
     # Enter the Nether first and assert the dimension from `ctl state`:
     # `ctl block` reads the player's current dimension, and the arena
     # must be built (and read back) in the Nether, not the End. The End
@@ -574,11 +1985,21 @@ if [ "$CONFIGURED" = 2 ]; then
     # unchecked draw would land at a comparable >= 40 here. Teleport to
     # the End at those same coords (-102.5,3,-94.5; no floor there, so
     # the entry loop re-teleports and the captures are prompt), assert
-    # `minecraft:the_end`, and screenshot before any click; then click
-    # the End arena block A (100,64,100) -- a fresh `Point A` -- and
-    # capture the same view again: the stale box must stay gone. Both
-    # captures carry the bounded brown pose retry.
-    echo "== dimbox sub-leg: finished Nether box CYAN [$dimreset_cyan px in the Nether frame]; teleport to the End at the same coords (-102.5,3,-94.5, dimension asserted the_end) and screenshot BEFORE any click -- CYAN must be 0 (< 40) while an unchecked stale box would draw >= 40 (same box, same aim); then click End A (100,64,100) for a fresh Point A and re-capture =="
+    # `minecraft:the_end`, and screenshot before any click. Then, still
+    # with NO click and NO clear since the finish, teleport BACK to the
+    # Nether finished stand (-102.5,3,-94.5, dimension asserted
+    # `minecraft:the_nether`) and aim at the centre [-102.0,2.5,-102.0]
+    # without clicking: CYAN must be >= 40 again, comparable to the
+    # same-run dimreset finished control ($dimreset_cyan px, itself
+    # asserted >= 40 below) from the identical stand -- the claim is
+    # that the gate is draw-only for finished boxes too, so the box
+    # returns; 0 here would mean the round trip lost it (a defect).
+    # The return bar must be the finish `Distance:` or empty (the
+    # 60-tick overlay has normally expired), never a fresh `Point A`.
+    # Only then click the End arena block A (100,64,100) -- a fresh
+    # `Point A` -- and capture the same End view again: the stale box
+    # must stay gone. All captures carry the bounded brown pose retry.
+    echo "== dimbox sub-leg: finished Nether box CYAN [$dimreset_cyan px in the Nether frame]; teleport to the End at the same coords (-102.5,3,-94.5, dimension asserted the_end) and screenshot BEFORE any click -- CYAN must be 0 (< 40) while an unchecked stale box would draw >= 40 (same box, same aim); then teleport BACK to the Nether finished stand (-102.5,3,-94.5, dimension asserted the_nether), aim at the centre [-102.0,2.5,-102.0] WITHOUT clicking -- CYAN must be >= 40 again (comparable to the $dimreset_cyan finished control; return bar the finish Distance or expired-empty, never a fresh Point A); then click End A (100,64,100) for a fresh Point A and re-capture; then the COUNTERFACTUAL TWIN (stated before playing): teleport BACK to the identical Nether finished stand (-102.5,3,-94.5, dimension asserted the_nether), aim at the centre [-102.0,2.5,-102.0] WITHOUT clicking -- CYAN must be exactly 0 (the intervening End click retagged/cleared the finished box; contrast the finishedreturn no-click return of 3141 from this identical stand) and the bar the End Point A or expired-empty, never the finish Distance 7.3 =="
     dimbox_moved=false
     for _ in $(seq 1 15); do
         ctl command "execute in minecraft:the_end run tp @s -102.5 3 -94.5" >/dev/null
@@ -613,6 +2034,61 @@ if [ "$CONFIGURED" = 2 ]; then
         ctl screenshot "$DIMBOX_STALE_PNG" >/dev/null || fail "ctl screenshot failed (dimbox pre-click frame, pose retry)"
         [ -s "$DIMBOX_STALE_PNG" ] || fail "no dimbox pre-click screenshot was written to $DIMBOX_STALE_PNG (pose retry)"
         echo "dimbox pre-click screenshot after pose retry $dimbox_tries: $DIMBOX_STALE_PNG ($(stat -c %s "$DIMBOX_STALE_PNG") bytes)"
+    done
+    # Return trip: teleport BACK to the Nether finished stand -- still
+    # NO click, NO clear since the finish -- assert the dimension, and
+    # aim the camera at the box centre [-102.0, 2.5, -102.0] exactly as
+    # the dimreset finished frame did. If the cross-dimension gate had
+    # dropped the finished box (not merely gated its draw), this frame
+    # would carry no CYAN; `draws_in` only filters
+    # `submit_custom_geometry` (`src/lib.rs:281-283`), and nothing in
+    # the teleport path clears either session, so the finished box
+    # must return. The bar is read before the screenshot (the
+    # pose retries do not affect it).
+    dimbox_moved=false
+    for _ in $(seq 1 15); do
+        ctl command "execute in minecraft:the_nether run tp @s -102.5 3 -94.5" >/dev/null
+        ctl wait 2
+        if [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_nether" ]; then
+            dimbox_moved=true; break
+        fi
+    done
+    [ "$dimbox_moved" = true ] || fail "the player never returned to the Nether for the dimbox return frame (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    echo "dimbox dimension asserted after return to the Nether: $(ctl state | jq -r '.dimension // "?"')"
+    ctl wait 6
+    ctl look-at -102.0 2.5 -102.0 >/dev/null || fail "cannot aim the camera at the centre in the Nether (dimbox return frame)"
+    ctl wait 6
+    ctl state | jq -c '{dimension, pos: .player.position, yaw, pitch}'
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_nether" ] \
+        || fail "the player is not back in the Nether at the dimbox return frame (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    dimbox_return_bar=$(action_bar)
+    echo "action bar after returning to the Nether and aiming at the centre without clicking (dimbox leg): $dimbox_return_bar"
+    # The 60-tick overlay from the finish click has normally expired
+    # by the return, so accept the finish `Distance:` bar or empty --
+    # but never a fresh `Point A` (that would mean the session was
+    # restarted in between) and never a new measurement.
+    [ "$dimbox_return_bar" = "Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)" ] || [ -z "$dimbox_return_bar" ] \
+        || fail "the dimbox return aim read '$dimbox_return_bar', expected the finish 'Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)' or empty (60-tick overlay expired) -- a fresh 'Point A' would mean the finished session was restarted on the round trip, not merely draw-gated"
+    rm -f "$DIMBOX_RETURN_PNG"
+    ctl screenshot "$DIMBOX_RETURN_PNG" >/dev/null || fail "ctl screenshot failed (dimbox return frame)"
+    [ -s "$DIMBOX_RETURN_PNG" ] || fail "no dimbox return screenshot was written to $DIMBOX_RETURN_PNG"
+    echo "dimbox return screenshot: $DIMBOX_RETURN_PNG ($(stat -c %s "$DIMBOX_RETURN_PNG") bytes)"
+    # Bounded pose retry on the return capture, as the finished frame
+    # above (re-aim + short wait, at most 6 captures; final frame
+    # asserted with unchanged thresholds).
+    dimbox_tries=0
+    while [ "$dimbox_tries" -lt 6 ]; do
+        dimbox_now=$(python3 "$PORT/tools/count-colours.py" "$DIMBOX_RETURN_PNG") || fail "the dimbox return PNG could not be parsed (pose retry)"
+        dimbox_brown_now=$(field brown "$dimbox_now")
+        [ "$dimbox_brown_now" -lt 40 ] && break
+        dimbox_tries=$((dimbox_tries + 1))
+        echo "dimbox return frame pose retry $dimbox_tries: brown=$dimbox_brown_now in the counted band; re-aiming and recapturing"
+        ctl look-at -102.0 2.5 -102.0 >/dev/null || fail "cannot re-aim the camera at the centre in the Nether (dimbox return pose retry)"
+        ctl wait 4
+        rm -f "$DIMBOX_RETURN_PNG"
+        ctl screenshot "$DIMBOX_RETURN_PNG" >/dev/null || fail "ctl screenshot failed (dimbox return frame, pose retry)"
+        [ -s "$DIMBOX_RETURN_PNG" ] || fail "no dimbox return screenshot was written to $DIMBOX_RETURN_PNG (pose retry)"
+        echo "dimbox return screenshot after pose retry $dimbox_tries: $DIMBOX_RETURN_PNG ($(stat -c %s "$DIMBOX_RETURN_PNG") bytes)"
     done
     # The first click in the End: End A must read a fresh `Point A`
     # (the 0.2.6 reset at click time) and the stale box stays gone.
@@ -655,17 +2131,76 @@ if [ "$CONFIGURED" = 2 ]; then
         [ -s "$DIMBOX_AFTER_PNG" ] || fail "no dimbox after-click screenshot was written to $DIMBOX_AFTER_PNG (pose retry)"
         echo "dimbox after-click screenshot after pose retry $dimbox_tries: $DIMBOX_AFTER_PNG ($(stat -c %s "$DIMBOX_AFTER_PNG") bytes)"
     done
+    # Counterfactual twin: teleport BACK to the identical Nether
+    # finished stand -- this time AFTER the intervening End A click
+    # (which retagged the mirror to the End and cleared the finished
+    # Nether box, the 0.2.6 click-time reset). Aim at the centre
+    # WITHOUT clicking: there is nothing left to return, so CYAN must
+    # be exactly 0 -- the twin of the no-click return frame above
+    # (finishedreturn measured 3141 from this identical stand/aim
+    # with no click in between). A redraw here is a defect (the
+    # post-click return drawing again), asserted by name below. The
+    # bar is read before the screenshot (pose retries do not affect
+    # it): the End `Point A: 100 64 100` or empty (60-tick expiry),
+    # never the finish `Distance: 7.3 ...`.
+    dimbox_moved=false
+    for _ in $(seq 1 15); do
+        ctl command "execute in minecraft:the_nether run tp @s -102.5 3 -94.5" >/dev/null
+        ctl wait 2
+        if [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_nether" ]; then
+            dimbox_moved=true; break
+        fi
+    done
+    [ "$dimbox_moved" = true ] || fail "the player never returned to the Nether for the dimbox post-click twin frame (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    echo "dimbox dimension asserted after post-click return to the Nether: $(ctl state | jq -r '.dimension // "?"')"
+    ctl wait 6
+    ctl look-at -102.0 2.5 -102.0 >/dev/null || fail "cannot aim the camera at the centre in the Nether (dimbox post-click twin frame)"
+    ctl wait 6
+    ctl state | jq -c '{dimension, pos: .player.position, yaw, pitch}'
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_nether" ] \
+        || fail "the player is not back in the Nether at the dimbox post-click twin frame (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    dimbox_twin_bar=$(action_bar)
+    echo "action bar after the post-click return to the Nether and aiming at the centre without clicking (dimbox leg): $dimbox_twin_bar"
+    [ "$dimbox_twin_bar" = "Point A: 100 64 100" ] || [ -z "$dimbox_twin_bar" ] \
+        || fail "the dimbox post-click twin aim read '$dimbox_twin_bar', expected the End 'Point A: 100 64 100' or empty (60-tick overlay expired) -- the finish 'Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)' would mean the cleared finished box came back"
+    rm -f "$DIMBOX_TWIN_PNG"
+    ctl screenshot "$DIMBOX_TWIN_PNG" >/dev/null || fail "ctl screenshot failed (dimbox post-click twin frame)"
+    [ -s "$DIMBOX_TWIN_PNG" ] || fail "no dimbox post-click twin screenshot was written to $DIMBOX_TWIN_PNG"
+    echo "dimbox post-click twin screenshot: $DIMBOX_TWIN_PNG ($(stat -c %s "$DIMBOX_TWIN_PNG") bytes)"
+    # Bounded pose retry on the twin capture, as the return capture
+    # above (re-aim + short wait, at most 6 captures; final frame
+    # asserted with unchanged thresholds).
+    dimbox_tries=0
+    while [ "$dimbox_tries" -lt 6 ]; do
+        dimbox_now=$(python3 "$PORT/tools/count-colours.py" "$DIMBOX_TWIN_PNG") || fail "the dimbox post-click twin PNG could not be parsed (pose retry)"
+        dimbox_brown_now=$(field brown "$dimbox_now")
+        [ "$dimbox_brown_now" -lt 40 ] && break
+        dimbox_tries=$((dimbox_tries + 1))
+        echo "dimbox post-click twin frame pose retry $dimbox_tries: brown=$dimbox_brown_now in the counted band; re-aiming and recapturing"
+        ctl look-at -102.0 2.5 -102.0 >/dev/null || fail "cannot re-aim the camera at the centre in the Nether (dimbox post-click twin pose retry)"
+        ctl wait 4
+        rm -f "$DIMBOX_TWIN_PNG"
+        ctl screenshot "$DIMBOX_TWIN_PNG" >/dev/null || fail "ctl screenshot failed (dimbox post-click twin frame, pose retry)"
+        [ -s "$DIMBOX_TWIN_PNG" ] || fail "no dimbox post-click twin screenshot was written to $DIMBOX_TWIN_PNG (pose retry)"
+        echo "dimbox post-click twin screenshot after pose retry $dimbox_tries: $DIMBOX_TWIN_PNG ($(stat -c %s "$DIMBOX_TWIN_PNG") bytes)"
+    done
     dimbox_stale_count=$(python3 "$PORT/tools/count-colours.py" "$DIMBOX_STALE_PNG") || fail "the dimbox pre-click PNG could not be parsed"
     echo "parsed dimbox pre-click frame (End, same coords, no click yet): $dimbox_stale_count"
     dimbox_stale_cyan=$(field cyan "$dimbox_stale_count")
     dimbox_after_count=$(python3 "$PORT/tools/count-colours.py" "$DIMBOX_AFTER_PNG") || fail "the dimbox after-click PNG could not be parsed"
     echo "parsed dimbox after-click frame (End, after the fresh Point A click): $dimbox_after_count"
     dimbox_after_cyan=$(field cyan "$dimbox_after_count")
+    dimbox_return_count=$(python3 "$PORT/tools/count-colours.py" "$DIMBOX_RETURN_PNG") || fail "the dimbox return PNG could not be parsed"
+    echo "parsed dimbox return frame (Nether again, same stand/aim, no click since the finish): $dimbox_return_count"
+    dimbox_return_cyan=$(field cyan "$dimbox_return_count")
+    dimbox_twin_count=$(python3 "$PORT/tools/count-colours.py" "$DIMBOX_TWIN_PNG") || fail "the dimbox post-click twin PNG could not be parsed"
+    echo "parsed dimbox post-click twin frame (Nether again, same stand/aim, AFTER the intervening End A click): $dimbox_twin_count"
+    dimbox_twin_cyan=$(field cyan "$dimbox_twin_count")
     if [ "$SELFTEST" = 1 ]; then
         [ "$dimreset_pre_cyan" -lt 40 ] && [ "$dimreset_cyan" -lt 40 ] \
             || fail "SELFTEST skipped the submits but the dimreset frames still carry CYAN (preview cyan=$dimreset_pre_cyan; finished cyan=$dimreset_cyan): the counter is not measuring the draw"
-        [ "$dimbox_stale_cyan" -lt 40 ] && [ "$dimbox_after_cyan" -lt 40 ] \
-            || fail "SELFTEST skipped the submits but the dimbox frames still carry CYAN (pre-click cyan=$dimbox_stale_cyan; after-click cyan=$dimbox_after_cyan): the counter is not measuring the draw"
+        [ "$dimbox_stale_cyan" -lt 40 ] && [ "$dimbox_return_cyan" -lt 40 ] && [ "$dimbox_after_cyan" -lt 40 ] && [ "$dimbox_twin_cyan" -lt 40 ] \
+            || fail "SELFTEST skipped the submits but the dimbox frames still carry CYAN (pre-click cyan=$dimbox_stale_cyan; return cyan=$dimbox_return_cyan; after-click cyan=$dimbox_after_cyan; post-click twin cyan=$dimbox_twin_cyan): the counter is not measuring the draw"
         for fam in yellow magenta orange lime pink light_blue purple brown blue green red; do
             v=$(field "$fam" "$dimreset_pre_count")
             [ "$v" -lt 40 ] \
@@ -679,8 +2214,14 @@ if [ "$CONFIGURED" = 2 ]; then
             v=$(field "$fam" "$dimbox_after_count")
             [ "$v" -lt 40 ] \
                 || fail "SELFTEST skipped the submits but the dimbox after-click frame carries $v $fam pixels (expected < 40; frame: $dimbox_after_count)"
+            v=$(field "$fam" "$dimbox_return_count")
+            [ "$v" -lt 40 ] \
+                || fail "SELFTEST skipped the submits but the dimbox return frame carries $v $fam pixels (expected < 40; frame: $dimbox_return_count)"
+            v=$(field "$fam" "$dimbox_twin_count")
+            [ "$v" -lt 40 ] \
+                || fail "SELFTEST skipped the submits but the dimbox post-click twin frame carries $v $fam pixels (expected < 40; frame: $dimbox_twin_count)"
         done
-        echo "selftest observation (dimreset+dimbox): with submit_custom_geometry skipped neither dimreset frame holds CYAN (preview cyan=$dimreset_pre_cyan; finished cyan=$dimreset_cyan) and neither dimbox End frame does either (pre-click cyan=$dimbox_stale_cyan; after-click cyan=$dimbox_after_cyan), every other saturated family < 40"
+        echo "selftest observation (dimreset+dimbox): with submit_custom_geometry skipped neither dimreset frame holds CYAN (preview cyan=$dimreset_pre_cyan; finished cyan=$dimreset_cyan), the dimbox End frames hold none either (pre-click cyan=$dimbox_stale_cyan; after-click cyan=$dimbox_after_cyan), the Nether return frame holds none (return cyan=$dimbox_return_cyan), and the post-click twin frame holds none (twin cyan=$dimbox_twin_cyan), every other saturated family < 40"
         echo "FAIL: SELFTEST: the dimreset draw was skipped and no frame carried CYAN, so the inverted assertion fails as required"
         exit 1
     fi
@@ -700,6 +2241,10 @@ if [ "$CONFIGURED" = 2 ]; then
         || fail "STALE FINISHED BOX IN THE WRONG DIMENSION: the dimbox pre-click End frame (same coords -102.5,3,-94.5, dimension asserted minecraft:the_end, no click yet) carries CYAN=$dimbox_stale_cyan pixels (expected 0, < 40 asserted; the same CYAN [6,3,6] box measured $dimreset_cyan in the Nether) -- the finished Nether box still draws in the End between teleport and first click, whereas upstream renders a box only in its own dimension (MeasurementBox.java:85-86); frame: $dimbox_stale_count"
     [ "$dimbox_after_cyan" -lt 40 ] \
         || fail "the dimbox after-click End frame carries CYAN=$dimbox_after_cyan pixels (expected 0, < 40 asserted) after the fresh Point A click -- the stale finished box came back; frame: $dimbox_after_count"
+    [ "$dimbox_return_cyan" -ge 40 ] \
+        || fail "FINISHED BOX DID NOT RETURN: the dimbox return frame (Nether again, dimension asserted minecraft:the_nether, same stand -102.5,3,-94.5 aimed at the centre [-102.0,2.5,-102.0], no click since the finish, bar '$dimbox_return_bar') put only $dimbox_return_cyan CYAN pixels on screen (expected >= 40, comparable to the same-run dimreset finished control cyan=$dimreset_cyan from the identical stand/aim; frame: $dimbox_return_count) -- the finished box was lost on the round trip, not merely draw-gated"
+    [ "$dimbox_twin_cyan" -eq 0 ] \
+        || fail "FINISHED BOX REDREW AFTER THE INTERVENING CLICK: the dimbox post-click twin frame (Nether again, dimension asserted minecraft:the_nether, same stand -102.5,3,-94.5 aimed at the centre [-102.0,2.5,-102.0], AFTER the End A click retagged/cleared it, no click on this return aim, bar '$dimbox_twin_bar') carries CYAN=$dimbox_twin_cyan pixels (expected exactly 0; the no-click return from this identical stand measured $dimbox_return_cyan this run and 3141 in the finishedreturn slice; frame: $dimbox_twin_count) -- the cleared finished box came back after the click"
     for fam in yellow magenta orange lime pink light_blue purple brown blue green red; do
         v=$(field "$fam" "$dimbox_stale_count")
         [ "$v" -lt 40 ] \
@@ -707,8 +2252,14 @@ if [ "$CONFIGURED" = 2 ]; then
         v=$(field "$fam" "$dimbox_after_count")
         [ "$v" -lt 40 ] \
             || fail "the dimbox after-click frame carries $v $fam pixels besides cyan=$dimbox_after_cyan (expected < 40; frame: $dimbox_after_count)"
+        v=$(field "$fam" "$dimbox_return_count")
+        [ "$v" -lt 40 ] \
+            || fail "the dimbox return frame carries $v $fam pixels besides cyan=$dimbox_return_cyan (expected < 40; frame: $dimbox_return_count)"
+        v=$(field "$fam" "$dimbox_twin_count")
+        [ "$v" -lt 40 ] \
+            || fail "the dimbox post-click twin frame carries $v $fam pixels besides cyan=$dimbox_twin_cyan (expected < 40; frame: $dimbox_twin_count)"
     done
-    echo "DIMBOX: the finished Nether box does not draw in the End at the same coords before any click (pre-click CYAN=$dimbox_stale_cyan, expected 0) nor after the fresh End A click ('$dimbox_a_bar'; after-click CYAN=$dimbox_after_cyan), every other saturated family < 40 in both End frames"
+    echo "DIMBOX: the finished Nether box does not draw in the End at the same coords before any click (pre-click CYAN=$dimbox_stale_cyan, expected 0) nor after the fresh End A click ('$dimbox_a_bar'; after-click CYAN=$dimbox_after_cyan), every other saturated family < 40 in both End frames; on return to the Nether before that click (dimension asserted the_nether, same stand/aim, no click since the finish, bar '$dimbox_return_bar') CYAN is $dimbox_return_cyan (>= 40, comparable to the dimreset finished control $dimreset_cyan) -- the gate is draw-only for finished boxes too; and on the post-click return to the identical stand (dimension asserted the_nether, same aim, NO click on the return, bar '$dimbox_twin_bar') CYAN is $dimbox_twin_cyan (exactly 0; contrast the no-click return $dimbox_return_cyan this run / 3141 in finishedreturn from the identical stand) -- the intervening End click cleared it, so it does not come back"
     echo "DIMRESET: clicking NA with only the End A committed read a fresh '$dimreset_a_bar' (no clear, not the stale 289.8 Distance); aiming at NB without clicking previewed CYAN ($dimreset_pre_cyan pixels) with the bar still only '$dimreset_pre_bar'; clicking NB finished it ('$dimreset_bar') and the box [6,3,6] carries CYAN again ($dimreset_cyan pixels), every other saturated family < 40"
     # Restore the only-A state the nether leg expects. The dimbox End A
     # click above already did the session half: a click in another
@@ -754,7 +2305,7 @@ fi
 # [-102.0,2.5,-102.0]). Both captures carry the bounded pose retry
 # (re-aim + short wait, <=6 captures, final frame asserted with
 # unchanged thresholds; the preview's bar is read before its
-# screenshot). This leg runs second under CONFIGURED=2 so its SELFTEST
+# screenshot). This leg runs third under CONFIGURED=2 so its SELFTEST
 # exit is its own verdict; afterwards the finished box is
 # sneak-cleared, NB/NA removed and point A (100,64,100) restarted in
 # the End, restoring exactly the only-A state the allnegative leg
@@ -1011,17 +2562,54 @@ fi
 # [-102.0,-58.5,-102.0]). Both captures carry the bounded pose retry
 # (re-aim + short wait, <=6 captures, final frame asserted with unchanged
 # thresholds; the preview's bar is read before its screenshot). This leg
-# runs third under CONFIGURED=2 so its SELFTEST exit is its own verdict;
-# afterwards the finished box is sneak-cleared, YB/YA removed and point A
-# (100,64,100) restarted in the End, restoring exactly the only-A state
-# the negative large-magnitude leg below expects. (Its PNG variables are
-# ALLNEGATIVE_*: never reuse another leg's variable names -- the faraway
-# collision lesson.)
+# runs fourth under CONFIGURED=2 so its SELFTEST exit is its own verdict.
+# The overworldpreview matrix (this slice) is inserted after the
+# preview frame above and BEFORE the YB finish click below: the
+# preview frame just captured is the control (only YA committed, aim
+# at YB with no click, bar only `Point A: -100 -60 -100`); then, with
+# NO click, teleport to the End at the same XZ on a built End floor
+# (the overworldfinished deviation: the End's min_y is 0, so the
+# literal y=-60 stand cannot exist there) and aim at the actual YB
+# centre [-105,-57.5,-105] (RED/cyan exactly 0 expected); teleport
+# BACK to the Overworld preview stand with no click and aim at YB
+# (RED >= 40 comparable expected); then the matrix's only intervening
+# click, in the End at EMA (-100,1,-100) for a fresh `Point A:`,
+# back to the Overworld preview stand and aim at YB with no click
+# (RED exactly 0 expected). Sequencing vs the finish, stated: the
+# twin End click retags/clears the Overworld unfinished YA session
+# on both halves (`apply_click`), so the finished leg's unfinished
+# state is restored explicitly by re-committing YA in the Overworld
+# (fresh `Point A: -100 -60 -100` asserted) before clicking YB to
+# finish as below; expected counts are stated in the echo below
+# before playing.
+# The overworldfinished matrix (previous slice) is then inserted after the
+# finished frame and BEFORE the restore below removes YA/YB: the
+# endfinishedreturn/endfinishedtwin pattern mirrored into this
+# Overworld arena with the RED family (control RED >= 40, End away
+# exactly 0, Overworld return RED >= 40, twin re-entry RED exactly 0;
+# expected counts stated in the echo below before playing, no click
+# except the twin intervention). Afterwards the post-twin session is
+# restore-clicked in the Overworld (its sneak pop reads
+# `No measurement to clear`, asserted -- the twin's End click already
+# retagged/cleared the finished box, and this click-time dimension
+# change clears the End-tagged unfinished A before the pop), YB/YA and
+# the End away platform are removed and point A (100,64,100) is
+# restarted in the End, restoring exactly the only-A state the
+# negative large-magnitude leg below expects. (Its PNG variables are
+# ALLNEGATIVE_*, OVERWORLDFIN_* and OVERWORLDPREVIEW_*: never reuse
+# another leg's variable names -- the faraway collision lesson.)
 # ---------------------------------------------------------------------------
 if [ "$CONFIGURED" = 2 ]; then
     ALLNEGATIVE_PREVIEW_PNG=${ALLNEGATIVE_PREVIEW_PNG:-$EVIDENCE/box-allnegative-preview.png}
     ALLNEGATIVE_PNG=${ALLNEGATIVE_PNG:-$EVIDENCE/box-allnegative-finished.png}
-    echo "== all-three-negative centre RANDOM leg: own Overworld arena (fill floor -111..-94 at y=-61, air -60..-54); stone YA (-100,-60,-100) and YB (-105,-58,-105); sneak-clear the interim A, commit YA first (Point A: -100 -60 -100), aim at YB without clicking (preview RED), read the bar, then click YB to finish (Distance 7.3, X: 5, Y: 2, Z: 5) =="
+    OVERWORLDFIN_CONTROL_PNG=${OVERWORLDFIN_CONTROL_PNG:-$EVIDENCE/box-overworldfinished-control.png}
+    OVERWORLDFIN_END_PNG=${OVERWORLDFIN_END_PNG:-$EVIDENCE/box-overworldfinished-end.png}
+    OVERWORLDFIN_RETURN_PNG=${OVERWORLDFIN_RETURN_PNG:-$EVIDENCE/box-overworldfinished-return.png}
+    OVERWORLDFIN_TWIN_PNG=${OVERWORLDFIN_TWIN_PNG:-$EVIDENCE/box-overworldfinished-twin.png}
+    OVERWORLDPREVIEW_END_PNG=${OVERWORLDPREVIEW_END_PNG:-$EVIDENCE/box-overworldpreview-end.png}
+    OVERWORLDPREVIEW_RETURN_PNG=${OVERWORLDPREVIEW_RETURN_PNG:-$EVIDENCE/box-overworldpreview-return.png}
+    OVERWORLDPREVIEW_TWIN_PNG=${OVERWORLDPREVIEW_TWIN_PNG:-$EVIDENCE/box-overworldpreview-twin.png}
+    echo "== all-three-negative centre RANDOM leg: own Overworld arena (fill floor -111..-94 at y=-61, air -60..-54); stone YA (-100,-60,-100) and YB (-105,-58,-105); sneak-clear the interim A, commit YA first (Point A: -100 -60 -100), aim at YB without clicking (preview RED), read the bar, then click YB to finish (Distance 7.3, X: 5, Y: 2, Z: 5); then the overworldfinished matrix BEFORE any restore removal (expected counts stated before playing: Overworld finished control from the (-102.5,-60,-94.5) stand aimed at the centre [-102.0,-58.5,-102.0], NO click: RED >= 40 same run; End away at the same XZ on a built End floor (dimension asserted minecraft:the_end -- the End min_y is 0, so the literal y=-60 stand cannot exist there; stand/EMA stones read back in the End before the aim), aim at the actual centre WITHOUT clicking: RED and cyan exactly 0, every other saturated family 0; Overworld return (dimension asserted minecraft:overworld, YA/YB read back before the aim), aim centre WITHOUT clicking: RED >= 40 comparable to the control; then ONLY the twin intervention clicks, in the End at EMA (-100,1,-100) for a fresh 'Point A: -100 1 -100', back to the Overworld stand (YA/YB read back before the aim), aim centre WITHOUT clicking: RED exactly 0, every other saturated family 0); then the overworldpreview matrix BEFORE the YB finish click (expected counts stated before playing: the preview frame above is the control -- only YA committed, aim YB without clicking, bar only 'Point A: -100 -60 -100': RED >= 40; End away at the same XZ on a built End floor (dimension asserted minecraft:the_end, EMA/stand/floor read back before the aim), aim at the actual YB centre [-105,-57.5,-105] WITHOUT clicking: RED and cyan exactly 0, every other saturated family 0; Overworld return to the preview stand (dimension asserted minecraft:overworld, YA/YB read back before the aim), aim YB WITHOUT clicking: RED >= 40 comparable to the control; then ONLY the twin intervention clicks, in the End at EMA for a fresh 'Point A: -100 1 -100', back to the Overworld preview stand (YA/YB read back before the aim), aim YB WITHOUT clicking: RED exactly 0, every other saturated family 0; the twin click retags/clears the unfinished YA session, so YA is explicitly re-committed in the Overworld (fresh 'Point A: -100 -60 -100') to restore the finished leg's state before clicking YB to finish as below) =="
     # Enter the Overworld above the arena XZ first: `ctl block` reads the
     # player's current dimension (the negative-Y slice's lesson).
     ctl command "execute in minecraft:overworld run tp @s -100.5 80 -100.5" >/dev/null
@@ -1128,6 +2716,244 @@ if [ "$CONFIGURED" = 2 ]; then
         [ -s "$ALLNEGATIVE_PREVIEW_PNG" ] || fail "no allnegative preview screenshot was written to $ALLNEGATIVE_PREVIEW_PNG (pose retry)"
         echo "allnegative preview screenshot after pose retry $allneg_tries: $ALLNEGATIVE_PREVIEW_PNG ($(stat -c %s "$ALLNEGATIVE_PREVIEW_PNG") bytes)"
     done
+    # Overworldpreview matrix (this slice): the preview frame just
+    # captured above is the control (only YA committed, aim YB, no
+    # click, bar only `Point A: -100 -60 -100`, asserted there). What
+    # follows has NO click on any aim: End away at the same XZ on a
+    # built End floor aimed at the actual YB centre (RED/cyan exactly
+    # 0 expected; the overworldfinished deviation -- the literal
+    # y=-60 stand cannot exist in the End, min_y 0, and ThroughWalls
+    # plus the past-48-blocks far width keep an ungated box drawing
+    # from ~61 blocks above, so the 0 stays fail-capable); Overworld
+    # return to this preview stand (RED >= 40 comparable expected);
+    # the twin intervention, the ONLY click in this matrix, in the
+    # End at EMA; then the twin Overworld frame (RED exactly 0).
+    # Sequencing vs the finish, stated: the twin End click retags/
+    # clears the Overworld unfinished YA session on both halves
+    # (`apply_click`), so after the twin frame YA is explicitly
+    # re-committed in the Overworld (fresh `Point A:` asserted) to
+    # restore exactly the unfinished state the YB finish click below
+    # expects; the preview stand stone is still standing throughout
+    # (the removal below runs after this block, as before).
+    # --- End away frame: same XZ on a built End floor, NO click ---
+    owprev_moved=false
+    for _ in $(seq 1 15); do
+        ctl command "execute in minecraft:the_end run tp @s -102.5 3 -94.5" >/dev/null
+        ctl wait 2
+        if [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_end" ]; then
+            owprev_moved=true; break
+        fi
+    done
+    [ "$owprev_moved" = true ] || fail "the player never entered the End for the overworldpreview away aim (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    echo "overworldpreview dimension asserted after End entry: $(ctl state | jq -r '.dimension // "?"')"
+    ctl command "execute in minecraft:the_end run fill -111 0 -111 -94 0 -94 minecraft:stone" >/dev/null
+    ctl command "execute in minecraft:the_end run fill -111 1 -111 -94 7 -94 minecraft:air" >/dev/null
+    ctl command "execute in minecraft:the_end run setblock -100 1 -100 minecraft:stone" >/dev/null
+    ctl command "execute in minecraft:the_end run kill @e[type=!player]" >/dev/null
+    ctl wait 6
+    ctl command "execute in minecraft:the_end run tp @s -102.5 2 -94.5" >/dev/null
+    ctl wait 4
+    echo "overworldpreview dimension asserted at End read-backs: $(ctl state | jq -r '.dimension // "?"')"
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_end" ] \
+        || fail "the player is not in the End at the overworldpreview End read-backs (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    owprev_ok=false
+    for _ in $(seq 1 40); do
+        if [ "$(ctl block -100 1 -100 | jq -r '.block')" = "minecraft:stone" ] \
+            && [ "$(ctl block -103 0 -95 | jq -r '.block')" = "minecraft:stone" ] \
+            && [ "$(ctl block -102 0 -102 | jq -r '.block')" = "minecraft:stone" ]; then
+            owprev_ok=true; break
+        fi
+        ctl wait 2 >/dev/null
+    done
+    [ "$owprev_ok" = true ] || fail "the overworldpreview End blocks never read back as stone (EMA=$(ctl block -100 1 -100 | jq -r '.block'), stand=$(ctl block -103 0 -95 | jq -r '.block'), floor=$(ctl block -102 0 -102 | jq -r '.block')) -- stones must be read back in the End before the away aim"
+    echo "overworldpreview End read-backs (before aim): EMA (-100,1,-100)=$(ctl block -100 1 -100 | jq -r '.block'), stand (-103,0,-95)=$(ctl block -103 0 -95 | jq -r '.block'), floor (-102,0,-102)=$(ctl block -102 0 -102 | jq -r '.block')"
+    ctl look-at -105 -57.5 -105 >/dev/null || fail "cannot aim the camera at the actual YB centre in the End (overworldpreview away aim)"
+    ctl wait 6
+    ctl state | jq -c '{dimension, pos: .player.position, yaw, pitch}'
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_end" ] \
+        || fail "the player is not in the End at the overworldpreview away aim (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    owprev_end_bar=$(action_bar)
+    echo "action bar after aiming at the actual YB centre in the End without clicking (overworldpreview away): $owprev_end_bar"
+    [ "$owprev_end_bar" = "Point A: -100 -60 -100" ] || [ -z "$owprev_end_bar" ] \
+        || fail "the overworldpreview End away aim read '$owprev_end_bar', expected the preview 'Point A: -100 -60 -100' or empty (60-tick overlay expired) -- never a Distance (a click committed something)"
+    rm -f "$OVERWORLDPREVIEW_END_PNG"
+    ctl screenshot "$OVERWORLDPREVIEW_END_PNG" >/dev/null || fail "ctl screenshot failed (overworldpreview End away frame)"
+    [ -s "$OVERWORLDPREVIEW_END_PNG" ] || fail "no overworldpreview End away screenshot was written to $OVERWORLDPREVIEW_END_PNG"
+    echo "overworldpreview End away screenshot: $OVERWORLDPREVIEW_END_PNG ($(stat -c %s "$OVERWORLDPREVIEW_END_PNG") bytes)"
+    owprev_tries=0
+    while [ "$owprev_tries" -lt 6 ]; do
+        owprev_now=$(python3 "$PORT/tools/count-colours.py" "$OVERWORLDPREVIEW_END_PNG") || fail "the overworldpreview End away PNG could not be parsed (pose retry)"
+        owprev_brown_now=$(field brown "$owprev_now")
+        [ "$owprev_brown_now" -lt 40 ] && break
+        owprev_tries=$((owprev_tries + 1))
+        echo "overworldpreview End away frame pose retry $owprev_tries: brown=$owprev_brown_now in the counted band; re-aiming and recapturing"
+        ctl look-at -105 -57.5 -105 >/dev/null || fail "cannot re-aim the camera at the actual YB centre in the End (overworldpreview away pose retry)"
+        ctl wait 4
+        rm -f "$OVERWORLDPREVIEW_END_PNG"
+        ctl screenshot "$OVERWORLDPREVIEW_END_PNG" >/dev/null || fail "ctl screenshot failed (overworldpreview End away frame, pose retry)"
+        [ -s "$OVERWORLDPREVIEW_END_PNG" ] || fail "no overworldpreview End away screenshot was written to $OVERWORLDPREVIEW_END_PNG (pose retry)"
+        echo "overworldpreview End away screenshot after pose retry $owprev_tries: $OVERWORLDPREVIEW_END_PNG ($(stat -c %s "$OVERWORLDPREVIEW_END_PNG") bytes)"
+    done
+    # --- Overworld return frame: BACK to the preview stand, NO click ---
+    owprev_moved=false
+    for _ in $(seq 1 15); do
+        ctl command "execute in minecraft:overworld run tp @s -104.5 -59 -100.5" >/dev/null
+        ctl wait 2
+        if [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:overworld" ]; then
+            owprev_moved=true; break
+        fi
+    done
+    [ "$owprev_moved" = true ] || fail "the player never returned to the Overworld for the overworldpreview return aim (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    echo "overworldpreview dimension asserted after Overworld re-entry for the return aim: $(ctl state | jq -r '.dimension // "?"')"
+    ctl wait 4
+    echo "overworldpreview dimension asserted at return read-backs: $(ctl state | jq -r '.dimension // "?"')"
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:overworld" ] \
+        || fail "the player is not in the Overworld at the overworldpreview return read-backs (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    owprev_ok=false
+    for _ in $(seq 1 40); do
+        if [ "$(ctl block -100 -60 -100 | jq -r '.block')" = "minecraft:stone" ] \
+            && [ "$(ctl block -105 -58 -105 | jq -r '.block')" = "minecraft:stone" ] \
+            && [ "$(ctl block -102 -61 -102 | jq -r '.block')" = "minecraft:stone" ]; then
+            owprev_ok=true; break
+        fi
+        ctl wait 2 >/dev/null
+    done
+    [ "$owprev_ok" = true ] || fail "the overworldpreview return blocks never read back as stone (YA=$(ctl block -100 -60 -100 | jq -r '.block'), YB=$(ctl block -105 -58 -105 | jq -r '.block'), floor=$(ctl block -102 -61 -102 | jq -r '.block')) -- stones must be read back in the Overworld before the return aim"
+    echo "overworldpreview return read-backs (before aim): YA (-100,-60,-100)=$(ctl block -100 -60 -100 | jq -r '.block'), YB (-105,-58,-105)=$(ctl block -105 -58 -105 | jq -r '.block'), floor (-102,-61,-102)=$(ctl block -102 -61 -102 | jq -r '.block')"
+    ctl look-at -104.5 -57.5 -104.5 >/dev/null || fail "cannot aim the crosshair at YB in the Overworld (overworldpreview return aim)"
+    ctl wait 4
+    ctl state | jq -c '{dimension, pos: .player.position, yaw, pitch}'
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:overworld" ] \
+        || fail "the player is not in the Overworld at the overworldpreview return aim (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    owprev_json=$(ctl looking-at 2>/dev/null)
+    owprev_pos=$(printf '%s\n' "$owprev_json" | jq -c 'if (.block | type) == "object" then (.block.pos // empty) else (.pos // empty) end' | head -n 1)
+    owprev_looking=$(printf '%s\n' "$owprev_json" | jq -r 'if (.block | type) == "object" then (.block.block // "none") else (.block // "none") end' | head -n 1)
+    echo "overworldpreview return frame camera looking at: $owprev_looking (pos $owprev_pos)"
+    [ "$owprev_pos" = "[-105,-58,-105]" ] \
+        || fail "the overworldpreview return frame's crosshair is on pos '$owprev_pos' ($owprev_looking), expected [-105,-58,-105] (block YB)"
+    owprev_return_bar=$(action_bar)
+    echo "action bar after Overworld re-entry and aiming at YB without clicking (overworldpreview return): $owprev_return_bar"
+    [ "$owprev_return_bar" = "Point A: -100 -60 -100" ] || [ -z "$owprev_return_bar" ] \
+        || fail "the overworldpreview return aim read '$owprev_return_bar', expected the preview 'Point A: -100 -60 -100' or empty (60-tick overlay expired) -- never a Distance (a click committed something on the return aim)"
+    rm -f "$OVERWORLDPREVIEW_RETURN_PNG"
+    ctl screenshot "$OVERWORLDPREVIEW_RETURN_PNG" >/dev/null || fail "ctl screenshot failed (overworldpreview return frame)"
+    [ -s "$OVERWORLDPREVIEW_RETURN_PNG" ] || fail "no overworldpreview return screenshot was written to $OVERWORLDPREVIEW_RETURN_PNG"
+    echo "overworldpreview return screenshot: $OVERWORLDPREVIEW_RETURN_PNG ($(stat -c %s "$OVERWORLDPREVIEW_RETURN_PNG") bytes)"
+    owprev_tries=0
+    while [ "$owprev_tries" -lt 6 ]; do
+        owprev_now=$(python3 "$PORT/tools/count-colours.py" "$OVERWORLDPREVIEW_RETURN_PNG") || fail "the overworldpreview return PNG could not be parsed (pose retry)"
+        owprev_brown_now=$(field brown "$owprev_now")
+        [ "$owprev_brown_now" -lt 40 ] && break
+        owprev_tries=$((owprev_tries + 1))
+        echo "overworldpreview return frame pose retry $owprev_tries: brown=$owprev_brown_now in the counted band; re-aiming and recapturing"
+        ctl look-at -104.5 -57.5 -104.5 >/dev/null || fail "cannot re-aim the crosshair at YB in the Overworld (overworldpreview return pose retry)"
+        ctl wait 4
+        rm -f "$OVERWORLDPREVIEW_RETURN_PNG"
+        ctl screenshot "$OVERWORLDPREVIEW_RETURN_PNG" >/dev/null || fail "ctl screenshot failed (overworldpreview return frame, pose retry)"
+        [ -s "$OVERWORLDPREVIEW_RETURN_PNG" ] || fail "no overworldpreview return screenshot was written to $OVERWORLDPREVIEW_RETURN_PNG (pose retry)"
+        echo "overworldpreview return screenshot after pose retry $owprev_tries: $OVERWORLDPREVIEW_RETURN_PNG ($(stat -c %s "$OVERWORLDPREVIEW_RETURN_PNG") bytes)"
+    done
+    # --- twin intervention: the ONLY click in this matrix, in the End ---
+    owprev_moved=false
+    for _ in $(seq 1 15); do
+        ctl command "execute in minecraft:the_end run tp @s -99.5 1 -98.5" >/dev/null
+        ctl wait 2
+        if [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_end" ]; then
+            owprev_moved=true; break
+        fi
+    done
+    [ "$owprev_moved" = true ] || fail "the player never entered the End for the overworldpreview twin click (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    echo "overworldpreview dimension asserted before the twin End click: $(ctl state | jq -r '.dimension // "?"')"
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_end" ] \
+        || fail "the player is not in the End before the overworldpreview twin click (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    owprev_ok=false
+    for _ in $(seq 1 40); do
+        if [ "$(ctl block -100 1 -100 | jq -r '.block')" = "minecraft:stone" ]; then
+            owprev_ok=true; break
+        fi
+        ctl wait 2 >/dev/null
+    done
+    [ "$owprev_ok" = true ] || fail "the End EMA stone never read back as stone before the overworldpreview twin click (EMA=$(ctl block -100 1 -100 | jq -r '.block')) -- the twin click must land on the End stone at (-100,1,-100), the End-mirror of YA's XZ (the literal YA coords y=-60 cannot exist in the End, min_y 0)"
+    echo "overworldpreview End EMA stone read-back before the twin click: EMA (-100,1,-100)=$(ctl block -100 1 -100 | jq -r '.block')"
+    ctl interact -100 1 -100 south >/dev/null || fail "cannot click block EMA in the End (overworldpreview leg, twin intervening click)"
+    ctl wait 3
+    owprev_twin_click_bar=$(action_bar)
+    echo "action bar after clicking EMA in the End (overworldpreview twin intervening click): $owprev_twin_click_bar"
+    [ "$owprev_twin_click_bar" = "Point A: -100 1 -100" ] \
+        || fail "the overworldpreview twin End click read '$owprev_twin_click_bar', expected a fresh 'Point A: -100 1 -100' in the End (the click-time dimension reset retagging the Overworld-tagged unfinished preview session; a stale unfinished session would not read a fresh point)"
+    # --- twin frame: BACK to the Overworld preview stand, NO click ---
+    owprev_moved=false
+    for _ in $(seq 1 15); do
+        ctl command "execute in minecraft:overworld run tp @s -104.5 -59 -100.5" >/dev/null
+        ctl wait 2
+        if [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:overworld" ]; then
+            owprev_moved=true; break
+        fi
+    done
+    [ "$owprev_moved" = true ] || fail "the player never re-entered the Overworld for the overworldpreview twin aim (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    echo "overworldpreview dimension asserted after Overworld re-entry for the twin aim: $(ctl state | jq -r '.dimension // "?"')"
+    ctl wait 4
+    echo "overworldpreview dimension asserted at twin read-backs: $(ctl state | jq -r '.dimension // "?"')"
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:overworld" ] \
+        || fail "the player is not in the Overworld at the overworldpreview twin read-backs (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    owprev_ok=false
+    for _ in $(seq 1 40); do
+        if [ "$(ctl block -100 -60 -100 | jq -r '.block')" = "minecraft:stone" ] \
+            && [ "$(ctl block -105 -58 -105 | jq -r '.block')" = "minecraft:stone" ] \
+            && [ "$(ctl block -102 -61 -102 | jq -r '.block')" = "minecraft:stone" ]; then
+            owprev_ok=true; break
+        fi
+        ctl wait 2 >/dev/null
+    done
+    [ "$owprev_ok" = true ] || fail "the overworldpreview twin blocks never read back as stone (YA=$(ctl block -100 -60 -100 | jq -r '.block'), YB=$(ctl block -105 -58 -105 | jq -r '.block'), floor=$(ctl block -102 -61 -102 | jq -r '.block')) -- stones must be read back in the Overworld before the twin aim"
+    echo "overworldpreview twin read-backs (before aim): YA (-100,-60,-100)=$(ctl block -100 -60 -100 | jq -r '.block'), YB (-105,-58,-105)=$(ctl block -105 -58 -105 | jq -r '.block'), floor (-102,-61,-102)=$(ctl block -102 -61 -102 | jq -r '.block')"
+    ctl look-at -104.5 -57.5 -104.5 >/dev/null || fail "cannot aim the crosshair at YB in the Overworld (overworldpreview twin aim)"
+    ctl wait 4
+    ctl state | jq -c '{dimension, pos: .player.position, yaw, pitch}'
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:overworld" ] \
+        || fail "the player is not in the Overworld at the overworldpreview twin aim (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    owprev_json=$(ctl looking-at 2>/dev/null)
+    owprev_pos=$(printf '%s\n' "$owprev_json" | jq -c 'if (.block | type) == "object" then (.block.pos // empty) else (.pos // empty) end' | head -n 1)
+    owprev_looking=$(printf '%s\n' "$owprev_json" | jq -r 'if (.block | type) == "object" then (.block.block // "none") else (.block // "none") end' | head -n 1)
+    echo "overworldpreview twin frame camera looking at: $owprev_looking (pos $owprev_pos)"
+    [ "$owprev_pos" = "[-105,-58,-105]" ] \
+        || fail "the overworldpreview twin frame's crosshair is on pos '$owprev_pos' ($owprev_looking), expected [-105,-58,-105] (block YB)"
+    owprev_twin_bar=$(action_bar)
+    echo "action bar after Overworld re-entry and aiming at YB without clicking (overworldpreview twin): $owprev_twin_bar"
+    [ "$owprev_twin_bar" = "Point A: -100 1 -100" ] || [ -z "$owprev_twin_bar" ] \
+        || fail "the overworldpreview twin aim read '$owprev_twin_bar', expected the End 'Point A: -100 1 -100' or empty (60-tick overlay expired) -- never the preview 'Point A: -100 -60 -100' or a Distance (a click committed something on the twin aim)"
+    rm -f "$OVERWORLDPREVIEW_TWIN_PNG"
+    ctl screenshot "$OVERWORLDPREVIEW_TWIN_PNG" >/dev/null || fail "ctl screenshot failed (overworldpreview twin frame)"
+    [ -s "$OVERWORLDPREVIEW_TWIN_PNG" ] || fail "no overworldpreview twin screenshot was written to $OVERWORLDPREVIEW_TWIN_PNG"
+    echo "overworldpreview twin screenshot: $OVERWORLDPREVIEW_TWIN_PNG ($(stat -c %s "$OVERWORLDPREVIEW_TWIN_PNG") bytes)"
+    owprev_tries=0
+    while [ "$owprev_tries" -lt 6 ]; do
+        owprev_now=$(python3 "$PORT/tools/count-colours.py" "$OVERWORLDPREVIEW_TWIN_PNG") || fail "the overworldpreview twin PNG could not be parsed (pose retry)"
+        owprev_brown_now=$(field brown "$owprev_now")
+        [ "$owprev_brown_now" -lt 40 ] && break
+        owprev_tries=$((owprev_tries + 1))
+        echo "overworldpreview twin frame pose retry $owprev_tries: brown=$owprev_brown_now in the counted band; re-aiming and recapturing"
+        ctl look-at -104.5 -57.5 -104.5 >/dev/null || fail "cannot re-aim the crosshair at YB in the Overworld (overworldpreview twin pose retry)"
+        ctl wait 4
+        rm -f "$OVERWORLDPREVIEW_TWIN_PNG"
+        ctl screenshot "$OVERWORLDPREVIEW_TWIN_PNG" >/dev/null || fail "ctl screenshot failed (overworldpreview twin frame, pose retry)"
+        [ -s "$OVERWORLDPREVIEW_TWIN_PNG" ] || fail "no overworldpreview twin screenshot was written to $OVERWORLDPREVIEW_TWIN_PNG (pose retry)"
+        echo "overworldpreview twin screenshot after pose retry $owprev_tries: $OVERWORLDPREVIEW_TWIN_PNG ($(stat -c %s "$OVERWORLDPREVIEW_TWIN_PNG") bytes)"
+    done
+    # Restore the finished leg's unfinished state, explicitly: the
+    # twin End click retagged/cleared the Overworld unfinished YA
+    # session on both halves, so re-commit YA in the Overworld (this
+    # click-time dimension change clears the End-tagged unfinished
+    # EMA before starting clean, fresh bar asserted) -- then the
+    # YB finish click below runs exactly as before this matrix.
+    ctl command "execute in minecraft:overworld run tp @s -99.5 -60 -98.5" >/dev/null
+    ctl wait 2
+    ctl interact -100 -60 -100 south >/dev/null || fail "cannot re-click block YA in the Overworld (overworldpreview restore-for-finish)"
+    ctl wait 3
+    owprev_restore_bar=$(action_bar)
+    echo "action bar after re-committing YA in the Overworld to restore the finished leg's state (overworldpreview restore-for-finish): $owprev_restore_bar"
+    [ "$owprev_restore_bar" = "Point A: -100 -60 -100" ] \
+        || fail "the overworldpreview restore-for-finish re-commit read '$owprev_restore_bar', expected a fresh 'Point A: -100 -60 -100' in the Overworld (the click-time dimension change clearing the twin's End-tagged unfinished EMA session; without this restored unfinished YA the YB click below cannot finish as before)"
     ctl command "execute in minecraft:overworld run setblock -105 -60 -101 minecraft:air" >/dev/null
     ctl wait 2
     # Click YB to finish: proven 1.5-south stand against YB's south face.
@@ -1170,9 +2996,277 @@ if [ "$CONFIGURED" = 2 ]; then
     allneg_count=$(python3 "$PORT/tools/count-colours.py" "$ALLNEGATIVE_PNG") || fail "the allnegative finished PNG could not be parsed"
     echo "parsed allnegative finished frame (clicked YB): $allneg_count"
     allneg_red=$(field red "$allneg_count")
+    owprev_end_count=$(python3 "$PORT/tools/count-colours.py" "$OVERWORLDPREVIEW_END_PNG") || fail "the overworldpreview End away PNG could not be parsed"
+    echo "parsed overworldpreview End away frame (End at the same XZ on a built floor, aim at the actual YB centre, no click on the aim): $owprev_end_count"
+    owprev_end_red=$(field red "$owprev_end_count")
+    owprev_end_cyan=$(field cyan "$owprev_end_count")
+    owprev_return_count=$(python3 "$PORT/tools/count-colours.py" "$OVERWORLDPREVIEW_RETURN_PNG") || fail "the overworldpreview return PNG could not be parsed"
+    echo "parsed overworldpreview return frame (Overworld re-entry to the preview stand, Overworld-tagged unfinished YA->YB preview kept across the End sojourn, aim YB, no click on the re-entry aim): $owprev_return_count"
+    owprev_return_red=$(field red "$owprev_return_count")
+    owprev_twin_count=$(python3 "$PORT/tools/count-colours.py" "$OVERWORLDPREVIEW_TWIN_PNG") || fail "the overworldpreview twin PNG could not be parsed"
+    echo "parsed overworldpreview twin frame (Overworld re-entry after the intervening End click at EMA, aim YB, no click on the re-entry aim): $owprev_twin_count"
+    owprev_twin_red=$(field red "$owprev_twin_count")
+    # Overworldfinished matrix (this slice): the endfinishedreturn /
+    # endfinishedtwin pattern mirrored into this Overworld arena with
+    # the RED family. Expected counts were stated in the echo above
+    # before playing. Sequencing vs restore, stated: the whole matrix
+    # runs BEFORE the restore below removes YA/YB, so YA/YB are read
+    # back before every Overworld aim; the twin's intervening End
+    # click is sequenced AFTER the no-click return frame, so the
+    # return contrast stands earlier in the same run. No click on the
+    # control/away/return aims -- the twin End click is the only click
+    # in this matrix. End deviation, stated: the End's min_y is 0 at
+    # this pin (dimension_type.rs:227), so the literal Overworld stand
+    # y=-60 cannot exist in the End (the negative-Y slice measured
+    # setblocks below 0 not holding); the away frame stands at the
+    # SAME XZ on a built End floor (y=0) and aims at the ACTUAL centre
+    # [-102.0,-58.5,-102.0], so an ungated box would still draw there
+    # (ThroughWalls; past 48 blocks the width-10 far width applies)
+    # and RED exactly 0 in the End stays fail-capable.
+    # --- control frame (the finished frame just above, re-read) ---
+    echo "overworldfinished dimension asserted at control read-backs: $(ctl state | jq -r '.dimension // "?"')"
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:overworld" ] \
+        || fail "the player is not in the Overworld at the overworldfinished control read-backs (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    owfin_ok=false
+    for _ in $(seq 1 40); do
+        if [ "$(ctl block -100 -60 -100 | jq -r '.block')" = "minecraft:stone" ] \
+            && [ "$(ctl block -105 -58 -105 | jq -r '.block')" = "minecraft:stone" ] \
+            && [ "$(ctl block -102 -61 -102 | jq -r '.block')" = "minecraft:stone" ]; then
+            owfin_ok=true; break
+        fi
+        ctl wait 2 >/dev/null
+    done
+    [ "$owfin_ok" = true ] || fail "the overworldfinished control blocks never read back as stone (YA=$(ctl block -100 -60 -100 | jq -r '.block'), YB=$(ctl block -105 -58 -105 | jq -r '.block'), floor=$(ctl block -102 -61 -102 | jq -r '.block')) -- stones must be read back in the Overworld before the control aim"
+    echo "overworldfinished control read-backs (before aim): YA (-100,-60,-100)=$(ctl block -100 -60 -100 | jq -r '.block'), YB (-105,-58,-105)=$(ctl block -105 -58 -105 | jq -r '.block'), floor (-102,-61,-102)=$(ctl block -102 -61 -102 | jq -r '.block')"
+    ctl look-at -102.0 -58.5 -102.0 >/dev/null || fail "cannot aim the camera at the box centre (overworldfinished control frame)"
+    ctl wait 4
+    ctl state | jq -c '{dimension, pos: .player.position, yaw, pitch}'
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:overworld" ] \
+        || fail "the player is not in the Overworld at the overworldfinished control frame (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    owfin_control_bar=$(action_bar)
+    echo "action bar after aiming at the centre in the Overworld control without clicking (overworldfinished): $owfin_control_bar"
+    [ "$owfin_control_bar" = "Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)" ] || [ -z "$owfin_control_bar" ] \
+        || fail "the overworldfinished control aim read '$owfin_control_bar', expected the finish 'Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)' or empty (60-tick overlay expired) -- never a fresh point (a click committed something)"
+    rm -f "$OVERWORLDFIN_CONTROL_PNG"
+    ctl screenshot "$OVERWORLDFIN_CONTROL_PNG" >/dev/null || fail "ctl screenshot failed (overworldfinished control frame)"
+    [ -s "$OVERWORLDFIN_CONTROL_PNG" ] || fail "no overworldfinished control screenshot was written to $OVERWORLDFIN_CONTROL_PNG"
+    echo "overworldfinished control screenshot: $OVERWORLDFIN_CONTROL_PNG ($(stat -c %s "$OVERWORLDFIN_CONTROL_PNG") bytes)"
+    owfin_tries=0
+    while [ "$owfin_tries" -lt 6 ]; do
+        owfin_now=$(python3 "$PORT/tools/count-colours.py" "$OVERWORLDFIN_CONTROL_PNG") || fail "the overworldfinished control PNG could not be parsed (pose retry)"
+        owfin_brown_now=$(field brown "$owfin_now")
+        [ "$owfin_brown_now" -lt 40 ] && break
+        owfin_tries=$((owfin_tries + 1))
+        echo "overworldfinished control frame pose retry $owfin_tries: brown=$owfin_brown_now in the counted band; re-aiming and recapturing"
+        ctl look-at -102.0 -58.5 -102.0 >/dev/null || fail "cannot re-aim the camera at the box centre (overworldfinished control pose retry)"
+        ctl wait 4
+        rm -f "$OVERWORLDFIN_CONTROL_PNG"
+        ctl screenshot "$OVERWORLDFIN_CONTROL_PNG" >/dev/null || fail "ctl screenshot failed (overworldfinished control frame, pose retry)"
+        [ -s "$OVERWORLDFIN_CONTROL_PNG" ] || fail "no overworldfinished control screenshot was written to $OVERWORLDFIN_CONTROL_PNG (pose retry)"
+        echo "overworldfinished control screenshot after pose retry $owfin_tries: $OVERWORLDFIN_CONTROL_PNG ($(stat -c %s "$OVERWORLDFIN_CONTROL_PNG") bytes)"
+    done
+    # --- End away frame: same XZ on a built End floor, NO click ---
+    owfin_moved=false
+    for _ in $(seq 1 15); do
+        ctl command "execute in minecraft:the_end run tp @s -102.5 3 -94.5" >/dev/null
+        ctl wait 2
+        if [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_end" ]; then
+            owfin_moved=true; break
+        fi
+    done
+    [ "$owfin_moved" = true ] || fail "the player never entered the End for the overworldfinished away aim (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    echo "overworldfinished dimension asserted after End entry: $(ctl state | jq -r '.dimension // "?"')"
+    ctl command "execute in minecraft:the_end run fill -111 0 -111 -94 0 -94 minecraft:stone" >/dev/null
+    ctl command "execute in minecraft:the_end run fill -111 1 -111 -94 7 -94 minecraft:air" >/dev/null
+    ctl command "execute in minecraft:the_end run setblock -100 1 -100 minecraft:stone" >/dev/null
+    ctl command "execute in minecraft:the_end run kill @e[type=!player]" >/dev/null
+    ctl wait 6
+    ctl command "execute in minecraft:the_end run tp @s -102.5 2 -94.5" >/dev/null
+    ctl wait 4
+    echo "overworldfinished dimension asserted at End read-backs: $(ctl state | jq -r '.dimension // "?"')"
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_end" ] \
+        || fail "the player is not in the End at the overworldfinished End read-backs (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    owfin_ok=false
+    for _ in $(seq 1 40); do
+        if [ "$(ctl block -100 1 -100 | jq -r '.block')" = "minecraft:stone" ] \
+            && [ "$(ctl block -103 0 -95 | jq -r '.block')" = "minecraft:stone" ] \
+            && [ "$(ctl block -102 0 -102 | jq -r '.block')" = "minecraft:stone" ]; then
+            owfin_ok=true; break
+        fi
+        ctl wait 2 >/dev/null
+    done
+    [ "$owfin_ok" = true ] || fail "the overworldfinished End blocks never read back as stone (EMA=$(ctl block -100 1 -100 | jq -r '.block'), stand=$(ctl block -103 0 -95 | jq -r '.block'), floor=$(ctl block -102 0 -102 | jq -r '.block')) -- stones must be read back in the End before the away aim"
+    echo "overworldfinished End read-backs (before aim): EMA (-100,1,-100)=$(ctl block -100 1 -100 | jq -r '.block'), stand (-103,0,-95)=$(ctl block -103 0 -95 | jq -r '.block'), floor (-102,0,-102)=$(ctl block -102 0 -102 | jq -r '.block')"
+    ctl look-at -102.0 -58.5 -102.0 >/dev/null || fail "cannot aim the camera at the centre in the End (overworldfinished away aim)"
+    ctl wait 6
+    ctl state | jq -c '{dimension, pos: .player.position, yaw, pitch}'
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_end" ] \
+        || fail "the player is not in the End at the overworldfinished away aim (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    owfin_end_bar=$(action_bar)
+    echo "action bar after aiming at the centre in the End without clicking (overworldfinished away): $owfin_end_bar"
+    [ "$owfin_end_bar" = "Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)" ] || [ -z "$owfin_end_bar" ] \
+        || fail "the overworldfinished End away aim read '$owfin_end_bar', expected the finish 'Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)' or empty (60-tick overlay expired) -- never a fresh point (a click committed something)"
+    rm -f "$OVERWORLDFIN_END_PNG"
+    ctl screenshot "$OVERWORLDFIN_END_PNG" >/dev/null || fail "ctl screenshot failed (overworldfinished End away frame)"
+    [ -s "$OVERWORLDFIN_END_PNG" ] || fail "no overworldfinished End away screenshot was written to $OVERWORLDFIN_END_PNG"
+    echo "overworldfinished End away screenshot: $OVERWORLDFIN_END_PNG ($(stat -c %s "$OVERWORLDFIN_END_PNG") bytes)"
+    owfin_tries=0
+    while [ "$owfin_tries" -lt 6 ]; do
+        owfin_now=$(python3 "$PORT/tools/count-colours.py" "$OVERWORLDFIN_END_PNG") || fail "the overworldfinished End away PNG could not be parsed (pose retry)"
+        owfin_brown_now=$(field brown "$owfin_now")
+        [ "$owfin_brown_now" -lt 40 ] && break
+        owfin_tries=$((owfin_tries + 1))
+        echo "overworldfinished End away frame pose retry $owfin_tries: brown=$owfin_brown_now in the counted band; re-aiming and recapturing"
+        ctl look-at -102.0 -58.5 -102.0 >/dev/null || fail "cannot re-aim the camera at the centre in the End (overworldfinished away pose retry)"
+        ctl wait 4
+        rm -f "$OVERWORLDFIN_END_PNG"
+        ctl screenshot "$OVERWORLDFIN_END_PNG" >/dev/null || fail "ctl screenshot failed (overworldfinished End away frame, pose retry)"
+        [ -s "$OVERWORLDFIN_END_PNG" ] || fail "no overworldfinished End away screenshot was written to $OVERWORLDFIN_END_PNG (pose retry)"
+        echo "overworldfinished End away screenshot after pose retry $owfin_tries: $OVERWORLDFIN_END_PNG ($(stat -c %s "$OVERWORLDFIN_END_PNG") bytes)"
+    done
+    # --- Overworld return frame: BACK to the identical stand, NO click ---
+    owfin_moved=false
+    for _ in $(seq 1 15); do
+        ctl command "execute in minecraft:overworld run tp @s -102.5 -58 -94.5" >/dev/null
+        ctl wait 2
+        if [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:overworld" ]; then
+            owfin_moved=true; break
+        fi
+    done
+    [ "$owfin_moved" = true ] || fail "the player never returned to the Overworld for the overworldfinished return aim (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    echo "overworldfinished dimension asserted after Overworld re-entry for the return aim: $(ctl state | jq -r '.dimension // "?"')"
+    ctl wait 4
+    echo "overworldfinished dimension asserted at return read-backs: $(ctl state | jq -r '.dimension // "?"')"
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:overworld" ] \
+        || fail "the player is not in the Overworld at the overworldfinished return read-backs (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    owfin_ok=false
+    for _ in $(seq 1 40); do
+        if [ "$(ctl block -100 -60 -100 | jq -r '.block')" = "minecraft:stone" ] \
+            && [ "$(ctl block -105 -58 -105 | jq -r '.block')" = "minecraft:stone" ] \
+            && [ "$(ctl block -102 -61 -102 | jq -r '.block')" = "minecraft:stone" ]; then
+            owfin_ok=true; break
+        fi
+        ctl wait 2 >/dev/null
+    done
+    [ "$owfin_ok" = true ] || fail "the overworldfinished return blocks never read back as stone (YA=$(ctl block -100 -60 -100 | jq -r '.block'), YB=$(ctl block -105 -58 -105 | jq -r '.block'), floor=$(ctl block -102 -61 -102 | jq -r '.block')) -- stones must be read back in the Overworld before the return aim"
+    echo "overworldfinished return read-backs (before aim): YA (-100,-60,-100)=$(ctl block -100 -60 -100 | jq -r '.block'), YB (-105,-58,-105)=$(ctl block -105 -58 -105 | jq -r '.block'), floor (-102,-61,-102)=$(ctl block -102 -61 -102 | jq -r '.block')"
+    ctl look-at -102.0 -58.5 -102.0 >/dev/null || fail "cannot aim the camera at the centre in the Overworld (overworldfinished return aim)"
+    ctl wait 6
+    ctl state | jq -c '{dimension, pos: .player.position, yaw, pitch}'
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:overworld" ] \
+        || fail "the player is not in the Overworld at the overworldfinished return aim (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    owfin_return_bar=$(action_bar)
+    echo "action bar after Overworld re-entry and aiming at the centre without clicking (overworldfinished return): $owfin_return_bar"
+    [ "$owfin_return_bar" = "Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)" ] || [ -z "$owfin_return_bar" ] \
+        || fail "the overworldfinished return aim read '$owfin_return_bar', expected the finish 'Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)' or empty (60-tick overlay expired) -- never a fresh point (a click committed something on the return aim)"
+    rm -f "$OVERWORLDFIN_RETURN_PNG"
+    ctl screenshot "$OVERWORLDFIN_RETURN_PNG" >/dev/null || fail "ctl screenshot failed (overworldfinished return frame)"
+    [ -s "$OVERWORLDFIN_RETURN_PNG" ] || fail "no overworldfinished return screenshot was written to $OVERWORLDFIN_RETURN_PNG"
+    echo "overworldfinished return screenshot: $OVERWORLDFIN_RETURN_PNG ($(stat -c %s "$OVERWORLDFIN_RETURN_PNG") bytes)"
+    owfin_tries=0
+    while [ "$owfin_tries" -lt 6 ]; do
+        owfin_now=$(python3 "$PORT/tools/count-colours.py" "$OVERWORLDFIN_RETURN_PNG") || fail "the overworldfinished return PNG could not be parsed (pose retry)"
+        owfin_brown_now=$(field brown "$owfin_now")
+        [ "$owfin_brown_now" -lt 40 ] && break
+        owfin_tries=$((owfin_tries + 1))
+        echo "overworldfinished return frame pose retry $owfin_tries: brown=$owfin_brown_now in the counted band; re-aiming and recapturing"
+        ctl look-at -102.0 -58.5 -102.0 >/dev/null || fail "cannot re-aim the camera at the centre in the Overworld (overworldfinished return pose retry)"
+        ctl wait 4
+        rm -f "$OVERWORLDFIN_RETURN_PNG"
+        ctl screenshot "$OVERWORLDFIN_RETURN_PNG" >/dev/null || fail "ctl screenshot failed (overworldfinished return frame, pose retry)"
+        [ -s "$OVERWORLDFIN_RETURN_PNG" ] || fail "no overworldfinished return screenshot was written to $OVERWORLDFIN_RETURN_PNG (pose retry)"
+        echo "overworldfinished return screenshot after pose retry $owfin_tries: $OVERWORLDFIN_RETURN_PNG ($(stat -c %s "$OVERWORLDFIN_RETURN_PNG") bytes)"
+    done
+    # --- twin intervention: the ONLY click in this matrix, in the End ---
+    ctl command "execute in minecraft:the_end run tp @s -99.5 1 -98.5" >/dev/null
+    ctl wait 2
+    echo "overworldfinished dimension asserted before the twin End click: $(ctl state | jq -r '.dimension // "?"')"
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:the_end" ] \
+        || fail "the player is not in the End before the overworldfinished twin click (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    owfin_ok=false
+    for _ in $(seq 1 40); do
+        if [ "$(ctl block -100 1 -100 | jq -r '.block')" = "minecraft:stone" ]; then
+            owfin_ok=true; break
+        fi
+        ctl wait 2 >/dev/null
+    done
+    [ "$owfin_ok" = true ] || fail "the End EMA stone never read back as stone before the overworldfinished twin click (EMA=$(ctl block -100 1 -100 | jq -r '.block')) -- the twin click must land on the End stone at (-100,1,-100), the End-mirror of YA's XZ (the literal YA coords y=-60 cannot exist in the End, min_y 0)"
+    echo "overworldfinished End EMA stone read-back before the twin click: EMA (-100,1,-100)=$(ctl block -100 1 -100 | jq -r '.block')"
+    ctl interact -100 1 -100 south >/dev/null || fail "cannot click block EMA in the End (overworldfinished leg, twin intervening click)"
+    ctl wait 3
+    owfin_twin_click_bar=$(action_bar)
+    echo "action bar after clicking EMA in the End (overworldfinished twin intervening click): $owfin_twin_click_bar"
+    [ "$owfin_twin_click_bar" = "Point A: -100 1 -100" ] \
+        || fail "the overworldfinished twin End click read '$owfin_twin_click_bar', expected a fresh 'Point A: -100 1 -100' in the End (the click-time dimension reset retagging the Overworld-tagged finished session; a stale finished session would not read a fresh point)"
+    # --- twin re-entry frame: BACK to the identical Overworld stand, NO click ---
+    owfin_moved=false
+    for _ in $(seq 1 15); do
+        ctl command "execute in minecraft:overworld run tp @s -102.5 -58 -94.5" >/dev/null
+        ctl wait 2
+        if [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:overworld" ]; then
+            owfin_moved=true; break
+        fi
+    done
+    [ "$owfin_moved" = true ] || fail "the player never re-entered the Overworld for the overworldfinished twin aim (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    echo "overworldfinished dimension asserted after Overworld re-entry for the twin aim: $(ctl state | jq -r '.dimension // "?"')"
+    ctl wait 4
+    echo "overworldfinished dimension asserted at twin re-entry read-backs: $(ctl state | jq -r '.dimension // "?"')"
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:overworld" ] \
+        || fail "the player is not in the Overworld at the overworldfinished twin re-entry read-backs (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    owfin_ok=false
+    for _ in $(seq 1 40); do
+        if [ "$(ctl block -100 -60 -100 | jq -r '.block')" = "minecraft:stone" ] \
+            && [ "$(ctl block -105 -58 -105 | jq -r '.block')" = "minecraft:stone" ] \
+            && [ "$(ctl block -102 -61 -102 | jq -r '.block')" = "minecraft:stone" ]; then
+            owfin_ok=true; break
+        fi
+        ctl wait 2 >/dev/null
+    done
+    [ "$owfin_ok" = true ] || fail "the overworldfinished twin re-entry blocks never read back as stone (YA=$(ctl block -100 -60 -100 | jq -r '.block'), YB=$(ctl block -105 -58 -105 | jq -r '.block'), floor=$(ctl block -102 -61 -102 | jq -r '.block')) -- stones must be read back in the Overworld before the twin aim"
+    echo "overworldfinished twin re-entry read-backs (before aim): YA (-100,-60,-100)=$(ctl block -100 -60 -100 | jq -r '.block'), YB (-105,-58,-105)=$(ctl block -105 -58 -105 | jq -r '.block'), floor (-102,-61,-102)=$(ctl block -102 -61 -102 | jq -r '.block')"
+    ctl look-at -102.0 -58.5 -102.0 >/dev/null || fail "cannot aim the camera at the centre in the Overworld (overworldfinished twin aim)"
+    ctl wait 6
+    ctl state | jq -c '{dimension, pos: .player.position, yaw, pitch}'
+    [ "$(ctl state | jq -r '.dimension // "?"')" = "minecraft:overworld" ] \
+        || fail "the player is not in the Overworld at the overworldfinished twin aim (dimension $(ctl state | jq -r '.dimension // "?"'))"
+    owfin_twin_bar=$(action_bar)
+    echo "action bar after Overworld re-entry and aiming at the centre without clicking (overworldfinished twin): $owfin_twin_bar"
+    [ "$owfin_twin_bar" = "Point A: -100 1 -100" ] || [ -z "$owfin_twin_bar" ] \
+        || fail "the overworldfinished twin aim read '$owfin_twin_bar', expected the End 'Point A: -100 1 -100' or empty (60-tick overlay expired) -- never the finish 'Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)' (a click committed something on the twin aim)"
+    rm -f "$OVERWORLDFIN_TWIN_PNG"
+    ctl screenshot "$OVERWORLDFIN_TWIN_PNG" >/dev/null || fail "ctl screenshot failed (overworldfinished twin frame)"
+    [ -s "$OVERWORLDFIN_TWIN_PNG" ] || fail "no overworldfinished twin screenshot was written to $OVERWORLDFIN_TWIN_PNG"
+    echo "overworldfinished twin screenshot: $OVERWORLDFIN_TWIN_PNG ($(stat -c %s "$OVERWORLDFIN_TWIN_PNG") bytes)"
+    owfin_tries=0
+    while [ "$owfin_tries" -lt 6 ]; do
+        owfin_now=$(python3 "$PORT/tools/count-colours.py" "$OVERWORLDFIN_TWIN_PNG") || fail "the overworldfinished twin PNG could not be parsed (pose retry)"
+        owfin_brown_now=$(field brown "$owfin_now")
+        [ "$owfin_brown_now" -lt 40 ] && break
+        owfin_tries=$((owfin_tries + 1))
+        echo "overworldfinished twin frame pose retry $owfin_tries: brown=$owfin_brown_now in the counted band; re-aiming and recapturing"
+        ctl look-at -102.0 -58.5 -102.0 >/dev/null || fail "cannot re-aim the camera at the centre in the Overworld (overworldfinished twin pose retry)"
+        ctl wait 4
+        rm -f "$OVERWORLDFIN_TWIN_PNG"
+        ctl screenshot "$OVERWORLDFIN_TWIN_PNG" >/dev/null || fail "ctl screenshot failed (overworldfinished twin frame, pose retry)"
+        [ -s "$OVERWORLDFIN_TWIN_PNG" ] || fail "no overworldfinished twin screenshot was written to $OVERWORLDFIN_TWIN_PNG (pose retry)"
+        echo "overworldfinished twin screenshot after pose retry $owfin_tries: $OVERWORLDFIN_TWIN_PNG ($(stat -c %s "$OVERWORLDFIN_TWIN_PNG") bytes)"
+    done
+    owfin_control_count=$(python3 "$PORT/tools/count-colours.py" "$OVERWORLDFIN_CONTROL_PNG") || fail "the overworldfinished control PNG could not be parsed"
+    echo "parsed overworldfinished control frame (Overworld, finished YA->YB box, aim centre, no click): $owfin_control_count"
+    owfin_control_red=$(field red "$owfin_control_count")
+    owfin_end_count=$(python3 "$PORT/tools/count-colours.py" "$OVERWORLDFIN_END_PNG") || fail "the overworldfinished End away PNG could not be parsed"
+    echo "parsed overworldfinished End away frame (End at the same XZ on a built floor, aim at the actual centre, no click on the aim): $owfin_end_count"
+    owfin_end_red=$(field red "$owfin_end_count")
+    owfin_end_cyan=$(field cyan "$owfin_end_count")
+    owfin_return_count=$(python3 "$PORT/tools/count-colours.py" "$OVERWORLDFIN_RETURN_PNG") || fail "the overworldfinished return PNG could not be parsed"
+    echo "parsed overworldfinished return frame (Overworld re-entry, Overworld-finished YA->YB box kept across the End sojourn, aim centre, no click on the re-entry aim): $owfin_return_count"
+    owfin_return_red=$(field red "$owfin_return_count")
+    owfin_twin_count=$(python3 "$PORT/tools/count-colours.py" "$OVERWORLDFIN_TWIN_PNG") || fail "the overworldfinished twin PNG could not be parsed"
+    echo "parsed overworldfinished twin frame (Overworld re-entry after the intervening End click at EMA, aim centre, no click on the re-entry aim): $owfin_twin_count"
+    owfin_twin_red=$(field red "$owfin_twin_count")
     if [ "$SELFTEST" = 1 ]; then
-        [ "$allneg_pre_red" -lt 40 ] && [ "$allneg_red" -lt 40 ] \
-            || fail "SELFTEST skipped the submits but the allnegative frames still carry RED (preview red=$allneg_pre_red; finished red=$allneg_red): the counter is not measuring the draw"
+        [ "$allneg_pre_red" -lt 40 ] && [ "$allneg_red" -lt 40 ] && [ "$owfin_control_red" -lt 40 ] && [ "$owfin_end_red" -lt 40 ] && [ "$owfin_return_red" -lt 40 ] && [ "$owfin_twin_red" -lt 40 ] && [ "$owprev_end_red" -lt 40 ] && [ "$owprev_return_red" -lt 40 ] && [ "$owprev_twin_red" -lt 40 ] \
+            || fail "SELFTEST skipped the submits but the allnegative / overworldfinished / overworldpreview frames still carry RED (preview red=$allneg_pre_red; finished red=$allneg_red; overworldfinished control red=$owfin_control_red; End away red=$owfin_end_red; Overworld return red=$owfin_return_red; twin re-entry red=$owfin_twin_red; overworldpreview End away red=$owprev_end_red; overworldpreview return red=$owprev_return_red; overworldpreview twin red=$owprev_twin_red): the counter is not measuring the draw"
         for fam in yellow magenta orange lime pink light_blue purple brown blue cyan green; do
             v=$(field "$fam" "$allneg_pre_count")
             [ "$v" -lt 40 ] \
@@ -1180,8 +3274,29 @@ if [ "$CONFIGURED" = 2 ]; then
             v=$(field "$fam" "$allneg_count")
             [ "$v" -lt 40 ] \
                 || fail "SELFTEST skipped the submits but the allnegative finished frame carries $v $fam pixels (expected < 40; frame: $allneg_count)"
+            v=$(field "$fam" "$owfin_control_count")
+            [ "$v" -lt 40 ] \
+                || fail "SELFTEST skipped the submits but the overworldfinished control frame carries $v $fam pixels (expected < 40; frame: $owfin_control_count)"
+            v=$(field "$fam" "$owfin_end_count")
+            [ "$v" -lt 40 ] \
+                || fail "SELFTEST skipped the submits but the overworldfinished End away frame carries $v $fam pixels (expected < 40; frame: $owfin_end_count)"
+            v=$(field "$fam" "$owfin_return_count")
+            [ "$v" -lt 40 ] \
+                || fail "SELFTEST skipped the submits but the overworldfinished return frame carries $v $fam pixels (expected < 40; frame: $owfin_return_count)"
+            v=$(field "$fam" "$owfin_twin_count")
+            [ "$v" -lt 40 ] \
+                || fail "SELFTEST skipped the submits but the overworldfinished twin frame carries $v $fam pixels (expected < 40; frame: $owfin_twin_count)"
+            v=$(field "$fam" "$owprev_end_count")
+            [ "$v" -lt 40 ] \
+                || fail "SELFTEST skipped the submits but the overworldpreview End away frame carries $v $fam pixels (expected < 40; frame: $owprev_end_count)"
+            v=$(field "$fam" "$owprev_return_count")
+            [ "$v" -lt 40 ] \
+                || fail "SELFTEST skipped the submits but the overworldpreview return frame carries $v $fam pixels (expected < 40; frame: $owprev_return_count)"
+            v=$(field "$fam" "$owprev_twin_count")
+            [ "$v" -lt 40 ] \
+                || fail "SELFTEST skipped the submits but the overworldpreview twin frame carries $v $fam pixels (expected < 40; frame: $owprev_twin_count)"
         done
-        echo "selftest observation (allnegative): with submit_custom_geometry skipped neither frame holds RED (preview red=$allneg_pre_red; finished red=$allneg_red), every other saturated family < 40"
+        echo "selftest observation (allnegative + overworldfinished + overworldpreview): with submit_custom_geometry skipped no frame holds RED (preview red=$allneg_pre_red; finished red=$allneg_red; overworldfinished control red=$owfin_control_red; End away red=$owfin_end_red cyan=$owfin_end_cyan; Overworld return red=$owfin_return_red; twin re-entry red=$owfin_twin_red; overworldpreview End away red=$owprev_end_red cyan=$owprev_end_cyan; overworldpreview return red=$owprev_return_red; overworldpreview twin red=$owprev_twin_red), every other saturated family < 40"
         echo "FAIL: SELFTEST: the allnegative draw was skipped and no frame carried RED, so the inverted assertion fails as required"
         exit 1
     fi
@@ -1196,11 +3311,81 @@ if [ "$CONFIGURED" = 2 ]; then
         v=$(field "$fam" "$allneg_count")
         [ "$v" -lt 40 ] \
             || fail "the allnegative finished frame carries $v $fam pixels besides red=$allneg_red (expected < 40; frame: $allneg_count)"
+        v=$(field "$fam" "$owfin_control_count")
+        [ "$v" -lt 40 ] \
+            || fail "the overworldfinished control frame carries $v $fam pixels besides red=$owfin_control_red (expected < 40; frame: $owfin_control_count)"
+        v=$(field "$fam" "$owfin_return_count")
+        [ "$v" -lt 40 ] \
+            || fail "the overworldfinished return frame carries $v $fam pixels besides red=$owfin_return_red (expected < 40; frame: $owfin_return_count)"
     done
+    [ "$allneg_pre_red" -ge 40 ] \
+        || fail "OVERWORLD-PREVIEW CONTROL MISSING: the overworldpreview control frame (the allnegative preview frame: dimension asserted minecraft:overworld, YA (-100,-60,-100) read back as stone and committed for '$allneg_a_bar', preview stand (-104.5,-59,-100.5) aimed at YB (-105,-58,-105), NO click on the aim, bar still only '$allneg_pre_bar') carries only RED=$allneg_pre_red pixels (expected >= 40 -- the RED [6,3,6] YA->YB preview legitimately drawn in the Overworld where YA was committed; frame: $allneg_pre_count) -- without this control the End 0 and twin 0 below prove nothing"
+    [ "$owprev_end_red" -eq 0 ] && [ "$owprev_end_cyan" -eq 0 ] \
+        || fail "OVERWORLD-PREVIEW DREW IN THE END: the overworldpreview End away frame (dimension asserted minecraft:the_end, End EMA/stand/floor read back as stone before the aim, same XZ stand aimed at the actual YB centre [-105,-57.5,-105], NO click on the aim, bar '$owprev_end_bar') carries RED=$owprev_end_red cyan=$owprev_end_cyan pixels (expected exactly 0 for both; the same-run Overworld preview control measured red=$allneg_pre_red from the preview stand aimed at YB) -- the Overworld-tagged unfinished preview should be gated out in the End (upstream renders a box only in its own dimension, MeasurementBox.java:85-86); frame: $owprev_end_count"
+    for fam in yellow magenta orange lime pink light_blue purple blue green; do
+        v=$(field "$fam" "$owprev_end_count")
+        [ "$v" -eq 0 ] \
+            || fail "the overworldpreview End away frame carries $v $fam pixels besides red=0 cyan=0 (expected exactly 0 for every other saturated family; frame: $owprev_end_count)"
+    done
+    owprev_end_brown=$(field brown "$owprev_end_count")
+    [ "$owprev_end_brown" -lt 40 ] \
+        || fail "the overworldpreview End away frame carries $owprev_end_brown brown pixels (held-tape pose artifact, expected < 40 as in every frame; frame: $owprev_end_count)"
+    for fam in yellow magenta orange lime pink light_blue purple brown blue cyan green; do
+        v=$(field "$fam" "$owprev_return_count")
+        [ "$v" -lt 40 ] \
+            || fail "the overworldpreview return frame carries $v $fam pixels besides red=$owprev_return_red (expected < 40; frame: $owprev_return_count)"
+    done
+    [ "$owprev_return_red" -ge 40 ] \
+        || fail "OVERWORLD-PREVIEW DID NOT RETURN: the overworldpreview return frame (Overworld re-entry to the identical preview stand (-104.5,-59,-100.5), dimension asserted minecraft:overworld, YA/YB read back as stone before the aim, aimed at YB (-105,-58,-105), NO click on the re-entry aim, bar '$owprev_return_bar') carries RED=$owprev_return_red pixels (expected >= 40, comparable to the same-run Overworld preview control red=$allneg_pre_red from this identical stand/aim; contrast the End away frame red=$owprev_end_red=0 with no click since the YA commit ('$allneg_a_bar')) -- the Overworld-tagged unfinished session was dropped across the End sojourn, not merely draw-gated (a defect: TDD fix + bump); frame: $owprev_return_count"
+    [ "$owprev_twin_red" -eq 0 ] \
+        || fail "OVERWORLD-PREVIEW REDREW AFTER THE INTERVENING CLICK: the overworldpreview twin frame (Overworld re-entry to the identical preview stand (-104.5,-59,-100.5), dimension asserted minecraft:overworld, YA/YB read back as stone before the aim, aimed at YB (-105,-58,-105), NO click on the re-entry aim, bar '$owprev_twin_bar') carries RED=$owprev_twin_red pixels (expected exactly 0; contrast the same-run Overworld preview control red=$allneg_pre_red and the no-click return red=$owprev_return_red from this identical stand/aim, with the intervening End click at EMA (-100,1,-100) reading '$owprev_twin_click_bar') -- the End click should have retagged/cleared the Overworld-tagged unfinished preview, so nothing may redraw (a defect: TDD fix + bump); frame: $owprev_twin_count"
+    for fam in yellow magenta orange lime pink light_blue purple blue cyan green; do
+        v=$(field "$fam" "$owprev_twin_count")
+        [ "$v" -eq 0 ] \
+            || fail "the overworldpreview twin frame carries $v $fam pixels besides red=0 (expected exactly 0 for every other saturated family; frame: $owprev_twin_count)"
+    done
+    owprev_twin_brown=$(field brown "$owprev_twin_count")
+    [ "$owprev_twin_brown" -lt 40 ] \
+        || fail "the overworldpreview twin frame carries $owprev_twin_brown brown pixels (held-tape pose artifact, expected < 40 as in every frame; frame: $owprev_twin_count)"
+    [ "$owfin_control_red" -ge 40 ] \
+        || fail "OVERWORLD-FINISHED CONTROL MISSING: the overworldfinished control frame (dimension asserted minecraft:overworld, YA (-100,-60,-100)/YB (-105,-58,-105) read back as stone before the aim, stand (-102.5,-60,-94.5) aimed at the centre [-102.0,-58.5,-102.0], NO click on the aim, bar '$owfin_control_bar') carries only RED=$owfin_control_red pixels (expected >= 40 -- the identical RED [6,3,6] YA->YB box legitimately drawn in the Overworld where it was finished, as the allnegative finished frame measured red=$allneg_red from this identical stand; frame: $owfin_control_count) -- without this control the End 0 and twin 0 below prove nothing"
+    [ "$owfin_end_red" -eq 0 ] && [ "$owfin_end_cyan" -eq 0 ] \
+        || fail "OVERWORLD-FINISHED BOX DREW IN THE END: the overworldfinished End away frame (dimension asserted minecraft:the_end, End EMA/stand/floor read back as stone before the aim, same XZ stand aimed at the actual centre [-102.0,-58.5,-102.0], NO click on the aim, bar '$owfin_end_bar') carries RED=$owfin_end_red cyan=$owfin_end_cyan pixels (expected exactly 0 for both; the same-run Overworld finished control measured red=$owfin_control_red from the identical centre aim) -- the Overworld-tagged finished box should be gated out in the End (upstream renders a box only in its own dimension, MeasurementBox.java:85-86); frame: $owfin_end_count"
+    for fam in yellow magenta orange lime pink light_blue purple blue green; do
+        v=$(field "$fam" "$owfin_end_count")
+        [ "$v" -eq 0 ] \
+            || fail "the overworldfinished End away frame carries $v $fam pixels besides red=0 cyan=0 (expected exactly 0 for every other saturated family; frame: $owfin_end_count)"
+    done
+    owfin_end_brown=$(field brown "$owfin_end_count")
+    [ "$owfin_end_brown" -lt 40 ] \
+        || fail "the overworldfinished End away frame carries $owfin_end_brown brown pixels (held-tape pose artifact, expected < 40 as in every frame; frame: $owfin_end_count)"
+    [ "$owfin_return_red" -ge 40 ] \
+        || fail "OVERWORLD-FINISHED BOX DID NOT RETURN: the overworldfinished return frame (Overworld re-entry to the identical stand (-102.5,-60,-94.5), dimension asserted minecraft:overworld, YA/YB read back as stone before the aim, aimed at the centre [-102.0,-58.5,-102.0], NO click on the re-entry aim, bar '$owfin_return_bar') carries RED=$owfin_return_red pixels (expected >= 40, comparable to the same-run Overworld finished control red=$owfin_control_red from the identical stand/aim; contrast the End away frame red=$owfin_end_red=0 with no click since the Overworld finish ('$allneg_bar')) -- the Overworld-tagged finished session was dropped across the End sojourn, not merely draw-gated (a defect: TDD fix + bump); frame: $owfin_return_count"
+    [ "$owfin_twin_red" -eq 0 ] \
+        || fail "OVERWORLD-FINISHED BOX REDREW AFTER THE INTERVENING CLICK: the overworldfinished twin re-entry frame (Overworld re-entry to the identical stand (-102.5,-60,-94.5), dimension asserted minecraft:overworld, YA/YB read back as stone before the aim, aimed at the centre [-102.0,-58.5,-102.0], NO click on the re-entry aim, bar '$owfin_twin_bar') carries RED=$owfin_twin_red pixels (expected exactly 0; contrast the same-run Overworld finished control red=$owfin_control_red and the no-click return red=$owfin_return_red from this identical stand/aim, with the intervening End click at EMA (-100,1,-100) reading '$owfin_twin_click_bar') -- the End click should have retagged/cleared the Overworld-tagged finished box, so nothing may redraw (a defect: TDD fix + bump); frame: $owfin_twin_count"
+    for fam in yellow magenta orange lime pink light_blue purple blue cyan green; do
+        v=$(field "$fam" "$owfin_twin_count")
+        [ "$v" -eq 0 ] \
+            || fail "the overworldfinished twin frame carries $v $fam pixels besides red=0 (expected exactly 0 for every other saturated family; frame: $owfin_twin_count)"
+    done
+    owfin_twin_brown=$(field brown "$owfin_twin_count")
+    [ "$owfin_twin_brown" -lt 40 ] \
+        || fail "the overworldfinished twin frame carries $owfin_twin_brown brown pixels (held-tape pose artifact, expected < 40 as in every frame; frame: $owfin_twin_count)"
     echo "ALLNEGATIVE RANDOM: preview aimed at YB carries RED ($allneg_pre_red pixels) with the bar still only '$allneg_pre_bar'; clicking YB finished it ('$allneg_bar') and the all-three-negative centre box [6,3,6] carries RED again ($allneg_red pixels), every other saturated family < 40"
-    # Restore the only-A state the negative large-magnitude leg expects:
-    # sneak-clear the finished allnegative box (clicking its start YA),
-    # remove YB/YA, restart point A (fresh bar window).
+    echo "OVERWORLDFINISHED: the Overworld finished control (dimension asserted minecraft:overworld, YA/YB read back before the aim, stand (-102.5,-60,-94.5) centre aim without clicking, bar '$owfin_control_bar') carries RED $owfin_control_red (>= 40); the End away aim at the same XZ on a built End floor (dimension asserted minecraft:the_end, EMA/stand/floor read back before the aim, centre aim without clicking, bar '$owfin_end_bar') carries RED exactly 0 and cyan exactly 0 with every other saturated family 0 (brown=$owfin_end_brown); the no-click Overworld return (dimension asserted, YA/YB read back, centre aim without clicking, bar '$owfin_return_bar') carries RED $owfin_return_red (>= 40, comparable to the control) -- the Overworld-tagged finished box was kept across the End sojourn, only its draw was gated; the intervening End click at EMA then read '$owfin_twin_click_bar' and the twin Overworld re-entry (dimension asserted, YA/YB read back, centre aim without clicking, bar '$owfin_twin_bar') carries RED exactly 0 with every other saturated family 0 (brown=$owfin_twin_brown) -- the End click retagged/cleared the Overworld-tagged finished box (contrast the no-click return red=$owfin_return_red from this identical stand); the whole matrix ran BEFORE the restore below removes YA/YB"
+    echo "OVERWORLDPREVIEW: the Overworld preview control (the allnegative preview frame: only YA committed, preview stand (-104.5,-59,-100.5) aimed at YB (-105,-58,-105) without clicking, bar still only '$allneg_pre_bar') carries RED $allneg_pre_red (>= 40); the End away aim at the same XZ on a built End floor (dimension asserted minecraft:the_end, EMA/stand/floor read back before the aim, aimed at the actual YB centre [-105,-57.5,-105] without clicking, bar '$owprev_end_bar') carries RED exactly 0 and cyan exactly 0 with every other saturated family 0 (brown=$owprev_end_brown); the no-click Overworld return to the preview stand (dimension asserted, YA/YB read back, aimed at YB without clicking, bar '$owprev_return_bar') carries RED $owprev_return_red (>= 40, comparable to the control) -- the Overworld-tagged unfinished preview was kept across the End sojourn, only its draw was gated; the intervening End click at EMA then read '$owprev_twin_click_bar' and the twin Overworld frame (dimension asserted, YA/YB read back, aimed at YB without clicking, bar '$owprev_twin_bar') carries RED exactly 0 with every other saturated family 0 (brown=$owprev_twin_brown) -- the End click retagged/cleared the Overworld-tagged unfinished preview (contrast the no-click return red=$owprev_return_red from this identical stand); YA was then explicitly re-committed in the Overworld ('$owprev_restore_bar') to restore the finished leg's state before clicking YB ('$allneg_bar')"
+    # Restore the only-A state the negative large-magnitude leg expects,
+    # explicitly (overworldfinished restore, adapted to the post-twin
+    # state): the session now holds the twin's fresh unfinished End A
+    # at EMA (-100,1,-100) -- the intervening End click already
+    # retagged/cleared the finished Overworld box (that retagging is
+    # this slice's assertion). So: sneak-click YA in the Overworld;
+    # the click-time dimension change clears the End-tagged unfinished
+    # A first (`apply_click`), so the sneak pop finds nothing and
+    # reads `No measurement to clear` (asserted), not
+    # `Measurement cleared` as before this matrix. Then remove YB/YA
+    # and the End away platform (EMA stone and built floor), and
+    # restart point A (fresh bar window).
     ctl command "execute in minecraft:overworld run tp @s -99.5 -60 -98.5" >/dev/null
     ctl wait 2
     ctl key shift down >/dev/null
@@ -1211,8 +3396,8 @@ if [ "$CONFIGURED" = 2 ]; then
     ctl key shift up >/dev/null
     ctl wait 2
     allneg2_cleared=$(action_bar)
-    echo "action bar after the sneak click (allnegative restore): $allneg2_cleared"
-    [ "$allneg2_cleared" = "Measurement cleared" ] || fail "the allnegative restore read '$allneg2_cleared', expected 'Measurement cleared'"
+    echo "action bar after the sneak click (allnegative restore; the twin's End click had already retagged/cleared the finished box, and this click-time dimension change cleared the End unfinished A before the pop): $allneg2_cleared"
+    [ "$allneg2_cleared" = "No measurement to clear" ] || fail "the allnegative restore read '$allneg2_cleared', expected 'No measurement to clear' (the overworldfinished twin End click already retagged/cleared the finished Overworld box, and this Overworld sneak-click's dimension change clears the End-tagged unfinished A before the pop finds nothing)"
     ctl command "execute in minecraft:overworld run setblock -105 -58 -105 minecraft:air" >/dev/null
     ctl command "execute in minecraft:overworld run setblock -100 -60 -100 minecraft:air" >/dev/null
     ctl wait 4
@@ -1220,6 +3405,10 @@ if [ "$CONFIGURED" = 2 ]; then
     allneg_restored=$(action_bar)
     echo "action bar after restarting point A (allnegative restore): $allneg_restored"
     [ "$allneg_restored" = "Point A: 100 64 100" ] || fail "the allnegative restore point A read '$allneg_restored', expected 'Point A: 100 64 100'"
+    ctl command "execute in minecraft:the_end run setblock -100 1 -100 minecraft:air" >/dev/null
+    ctl command "execute in minecraft:the_end run fill -111 0 -111 -94 0 -94 minecraft:air" >/dev/null
+    ctl wait 2
+    echo "allnegative restore: post-twin session restore-clicked in the Overworld ('$allneg2_cleared' -- the twin End click had already retagged/cleared the finished box, and this click-time dimension change cleared the End unfinished A before the pop), YB/YA and the End away platform (EMA stone and built floor) removed, point A restarted in the End ('$allneg_restored')"
 fi
 
 # ---------------------------------------------------------------------------
@@ -1256,8 +3445,8 @@ fi
 # (-10002.5,66,-9994.5 aimed at [-10002.0,65.5,-10002.0]). Both captures
 # carry the bounded pose retry (re-aim + short wait, <=6 captures, final
 # frame asserted with unchanged thresholds; the preview's bar is read
-# before its screenshot). This leg runs fourth under CONFIGURED=2 (after
-# the dimension-reset, nether and allnegative legs above) so its
+# before its screenshot). This leg runs fifth under CONFIGURED=2 (after
+# the dimpreview, dimension-reset, nether and allnegative legs above) so its
 # SELFTEST exit is its own verdict; afterwards the finished box is
 # sneak-cleared, NB/NA removed and point A (100,64,100) restarted,
 # restoring exactly the only-A state the large-magnitude leg below expects.
@@ -1490,8 +3679,8 @@ fi
 # aimed at the centre. Both captures carry the bounded pose retry
 # (re-aim + short wait, <=6 captures, final frame asserted with unchanged
 # thresholds; the preview's bar is read before its screenshot, so its
-# retries cannot affect its 60-tick window). This leg runs fifth under
-# CONFIGURED=2 (after the dimension-reset, nether, allnegative and negative large-magnitude legs above) so its SELFTEST exit is its own verdict; afterwards the
+# retries cannot affect its 60-tick window). This leg runs sixth under
+# CONFIGURED=2 (after the dimpreview, dimension-reset, nether, allnegative and negative large-magnitude legs above) so its SELFTEST exit is its own verdict; afterwards the
 # finished box is sneak-cleared, FB/FA removed and point A (100,64,100)
 # restarted, restoring exactly the only-A state the build-ceiling leg
 # below expects. (Its PNG variables are FARAWAY_*: a plain FAR_PNG here
@@ -1727,8 +3916,8 @@ fi
 # (`var/migration/ceiling-attempt{1,2}/`).
 # Both captures carry the bounded
 # pose retry (re-aim + short wait, <=6 captures, final frame asserted
-# with unchanged thresholds). This leg runs sixth under CONFIGURED=2 (after
-# the dimension-reset, nether, allnegative, negative large-magnitude and large-magnitude centre legs above) so
+# with unchanged thresholds). This leg runs seventh under CONFIGURED=2 (after
+# the dimpreview, dimension-reset, nether, allnegative, negative large-magnitude and large-magnitude centre legs above) so
 # its SELFTEST exit is its own verdict; afterwards the finished box is
 # sneak-cleared, CB/CA removed and point A (100,64,100) restarted,
 # restoring exactly the only-A state the world-minimum leg below expects.
@@ -1970,8 +4159,8 @@ fi
 # (102.5,-62,110.5, aimed at the centre [103.0,-62.0,103.0]). Both captures
 # carry the bounded pose retry (re-aim + short wait, <=6 captures, final
 # frame asserted with unchanged thresholds) the negative-Y slice proved
-# for its finished frame. This leg runs seventh under CONFIGURED=2 (after
-# the dimension-reset, nether, allnegative, negative large-magnitude, large-magnitude and build-ceiling legs above) so its
+# for its finished frame. This leg runs eighth under CONFIGURED=2 (after
+# the dimpreview, dimension-reset, nether, allnegative, negative large-magnitude, large-magnitude and build-ceiling legs above) so its
 # SELFTEST exit is its own verdict; afterwards the finished box is
 # sneak-cleared, WB/WA removed and point A (100,64,100) restarted,
 # restoring exactly the only-A state the negative-Y leg below expects.
@@ -2199,7 +4388,7 @@ fi
 # click uses the proven 1.5-south stand (105.5,-60,106.5); the finished
 # frame uses the proven level south stand translated to this box
 # (102.5,-58,110.5, aimed at the centre [103.0,-58.5,103.0]).
-# This leg runs eighth under CONFIGURED=2 (after the dimension-reset, nether, allnegative, negative large-magnitude, large-magnitude, build-ceiling and world-minimum legs above) so its SELFTEST exit is its own
+# This leg runs ninth under CONFIGURED=2 (after the dimpreview, dimension-reset, nether, allnegative, negative large-magnitude, large-magnitude, build-ceiling and world-minimum legs above) so its SELFTEST exit is its own
 # verdict; afterwards the finished box is sneak-cleared, NYB/NYA removed and
 # point A (100,64,100) restarted, restoring exactly the only-A state the
 # negative leg below expects.
@@ -2322,14 +4511,18 @@ if [ "$CONFIGURED" = 2 ]; then
     # tape's bob pose can put its brown handle in the counted band on one
     # capture (attempt 4: brown=391 with cyan already correct at 1333).
     # Re-aim and recapture, at most 6 times; the final frame is asserted
-    # below with unchanged thresholds.
+    # below with unchanged thresholds. It also fires on a red anti-alias
+    # fringe >= 40 beside the cyan box (the negfaraway slice's world-minimum
+    # lesson; measured in the distincttwin slice's attempt 1: red=576 beside
+    # cyan=2769, cyan already correct).
     negy_tries=0
     while [ "$negy_tries" -lt 6 ]; do
         negy_now=$(python3 "$PORT/tools/count-colours.py" "$NEGY_PNG") || fail "the negative-Y finished PNG could not be parsed (pose retry)"
         negy_brown_now=$(field brown "$negy_now")
-        [ "$negy_brown_now" -lt 40 ] && break
+        negy_red_now=$(field red "$negy_now")
+        [ "$negy_brown_now" -lt 40 ] && [ "$negy_red_now" -lt 40 ] && break
         negy_tries=$((negy_tries + 1))
-        echo "negative-Y finished frame pose retry $negy_tries: brown=$negy_brown_now in the counted band; re-aiming and recapturing"
+        echo "negative-Y finished frame pose retry $negy_tries: brown=$negy_brown_now red=$negy_red_now in the counted band; re-aiming and recapturing"
         ctl look-at 103.0 -58.5 103.0 >/dev/null || fail "cannot re-aim the camera at the negative-Y diagonal box (pose retry)"
         ctl wait 4
         rm -f "$NEGY_PNG"
@@ -2417,7 +4610,7 @@ fi
 # click uses the proven 1.5-south stand (-104.5,64,-103.5); the finished
 # frame uses the proven level south stand translated to the negative box
 # (-102.5,66,-94.5, aimed at the centre [-102.0,65.5,-102.0]).
-# This leg runs ninth under CONFIGURED=2 (after the dimension-reset, nether, allnegative, negative large-magnitude, large-magnitude, build-ceiling, world-minimum and negative-Y legs above) so
+# This leg runs tenth under CONFIGURED=2 (after the dimpreview, dimension-reset, nether, allnegative, negative large-magnitude, large-magnitude, build-ceiling, world-minimum and negative-Y legs above) so
 # its SELFTEST exit is its own
 # verdict; afterwards the finished box is sneak-cleared, NB/NA removed and
 # point A (100,64,100) restarted, restoring exactly the only-A state the
@@ -2591,7 +4784,7 @@ fi
 # (`src/runtime.rs:727-734`) takes min/max per axis independently and
 # `DrawBox::seed` (`src/runtime.rs:626-648`) reads centre/lengths only, so
 # the recomputed seed is the same `0x17d1c24e0897e06d`, % 16 = 13 -> GREEN.
-# This leg runs tenth under CONFIGURED=2 (after the dimension-reset, nether, allnegative, negative large-magnitude, large-magnitude, build-ceiling, world-minimum, negative-Y and negative legs above) so
+# This leg runs eleventh under CONFIGURED=2 (after the dimpreview, dimension-reset, nether, allnegative, negative large-magnitude, large-magnitude, build-ceiling, world-minimum, negative-Y and negative legs above) so
 # its SELFTEST exit is its own
 # verdict; afterwards the finished box is sneak-cleared, H removed and point
 # A (100,64,100) restarted, restoring exactly the only-A state the reversed
@@ -2704,6 +4897,27 @@ if [ "$CONFIGURED" = 2 ]; then
     ctl screenshot "$MIX_PNG" >/dev/null || fail "ctl screenshot failed (mixed-sign finished frame)"
     [ -s "$MIX_PNG" ] || fail "no mixed-sign finished screenshot was written to $MIX_PNG"
     echo "mixed-sign finished screenshot: $MIX_PNG ($(stat -c %s "$MIX_PNG") bytes)"
+    # Bounded pose retry on the finished capture (the preview's own
+    # pattern above): the finishedtwin slice measured brown=1081 in a
+    # single capture here (`var/migration/finishedtwin-attempt2/`),
+    # the held tape's bob pose in the counted band -- re-aim and
+    # recapture, at most 6 times; the final frame is asserted below
+    # with unchanged thresholds. Both bars were already read, so the
+    # retries do not affect them.
+    mix_tries=0
+    while [ "$mix_tries" -lt 6 ]; do
+        mix_now=$(python3 "$PORT/tools/count-colours.py" "$MIX_PNG") || fail "the mixed-sign finished PNG could not be parsed (pose retry)"
+        mix_brown_now=$(field brown "$mix_now")
+        [ "$mix_brown_now" -lt 40 ] && break
+        mix_tries=$((mix_tries + 1))
+        echo "mixed-sign finished frame pose retry $mix_tries: brown=$mix_brown_now in the counted band; re-aiming and recapturing"
+        ctl look-at 103.0 65.5 103.0 >/dev/null || fail "cannot re-aim the camera at the mixed-sign diagonal box (finished pose retry)"
+        ctl wait 4
+        rm -f "$MIX_PNG"
+        ctl screenshot "$MIX_PNG" >/dev/null || fail "ctl screenshot failed (mixed-sign finished frame, pose retry)"
+        [ -s "$MIX_PNG" ] || fail "no mixed-sign finished screenshot was written to $MIX_PNG (pose retry)"
+        echo "mixed-sign finished screenshot after pose retry $mix_tries: $MIX_PNG ($(stat -c %s "$MIX_PNG") bytes)"
+    done
     # Colour counting only now (after both action-bar reads).
     mix_pre_count=$(python3 "$PORT/tools/count-colours.py" "$MIX_PREVIEW_PNG") || fail "the mixed-sign preview PNG could not be parsed"
     echo "parsed mixed-sign preview frame (aim H, no click): $mix_pre_count"
@@ -2771,8 +4985,8 @@ fi
 # diagonal below: [100,64,100]..[106,67,106], centre [103.0, 65.5, 103.0],
 # lengths [6,3,6] -- the seed reads centre/lengths only (`DrawBox::seed`,
 # `src/runtime.rs:626-648`), so the recomputed seed is the same
-# `0x17d1c24e0897e06d`, % 16 = 13 -> GREEN. This leg runs eleventh under
-# CONFIGURED=2 (after the dimension-reset, nether, allnegative, negative large-magnitude, large-magnitude, build-ceiling, world-minimum, negative-Y, negative and mixed-sign legs above) so its SELFTEST exit is its
+# `0x17d1c24e0897e06d`, % 16 = 13 -> GREEN. This leg runs twelfth under
+# CONFIGURED=2 (after the dimpreview, dimension-reset, nether, allnegative, negative large-magnitude, large-magnitude, build-ceiling, world-minimum, negative-Y, negative and mixed-sign legs above) so its SELFTEST exit is its
 # own verdict; afterwards the
 # finished box is sneak-cleared, F removed and point A (100,64,100)
 # restarted, restoring exactly the only-A state the diagonal leg expects.
@@ -2925,7 +5139,7 @@ fi
 # to finish and screenshot from the proven level south stand (the two-box
 # stand, brown=0 there) so the `6`/`3`/`6` labels sit on the top-front X
 # edge, the SE vertical Y edge and the top-right Z edge. This leg runs
-# twelfth under CONFIGURED=2 (after the dimension-reset, nether, allnegative, negative large-magnitude, large-magnitude, build-ceiling, world-minimum, negative-Y, negative, mixed-sign and reversed-diagonal legs
+# thirteenth under CONFIGURED=2 (after the dimpreview, dimension-reset, nether, allnegative, negative large-magnitude, large-magnitude, build-ceiling, world-minimum, negative-Y, negative, mixed-sign and reversed-diagonal legs
 # above) so its
 # SELFTEST exit is its own verdict;
 # afterwards the finished box is sneak-cleared, F removed and point A
@@ -3109,8 +5323,8 @@ fi
 # inside its 60-tick window. Then click E to finish: the bar must read
 # `Distance: 2.0 blocks (X: 0, Y: 2, Z: 0)` and the vertical box (Y label
 # `3` on the Y edge, `axis_labels` Y component = lengths[1]) must carry
-# magenta >= 40 again. This leg runs thirteenth under CONFIGURED=2 (after the
-# dimension-reset, nether, allnegative, negative large-magnitude, large-magnitude, build-ceiling, world-minimum, negative-Y, negative, mixed-sign, reversed-diagonal and diagonal legs above); afterwards the
+# magenta >= 40 again. This leg runs fourteenth under CONFIGURED=2 (after the
+# dimpreview, dimension-reset, nether, allnegative, negative large-magnitude, large-magnitude, build-ceiling, world-minimum, negative-Y, negative, mixed-sign, reversed-diagonal and diagonal legs above); afterwards the
 # finished box is
 # sneak-cleared, E removed and point A restarted (a fresh 60-tick bar),
 # restoring exactly the only-A state the retarget leg expects.

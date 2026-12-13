@@ -1,11 +1,16 @@
 id = "measurements"
 name = "Measurements"
-version = "0.2.7"
-description = """A port of Measurements for Horizon: the tape measure places point A on the
-first right-click of a block and point B on the second, and reports the Euclidean distance with
-the per-axis deltas in the action bar; a shift-right-click removes the latest measurement. The
-original draws a box around the two points on the client, which this port reports as text
-instead."""
+version = "0.2.8"
+description = """A port of Measurements for Horizon: hold the tape measure and right-click a block
+to set point A, then right-click a second block for point B. A live box preview follows your
+crosshair from A before the second click, and the finished measurement is drawn in the world
+as a box between the two points with per-axis size labels; the action bar also reports the
+Euclidean distance with the per-axis deltas. Shift-right-click removes the latest measurement.
+A box is drawn only in the dimension where the measurement was taken; teleporting back there
+without clicking shows it again, but a click in another dimension starts a new measurement
+there. The upstream draw settings (line colour, text colour, text size and line width, yellow
+by default) are carried in config/measurements-client.toml. Craft the tape measure from gray
+wool, an iron ingot and yellow wool."""
 authors = ["Mrbysco", "AdLf0208"]
 # A native mod: Rust in src/, compiled by the launcher against the game build [native] pins,
 # beside data/ and assets/. The id is the resource namespace and the only identity: Cargo's
