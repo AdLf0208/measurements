@@ -20,17 +20,25 @@
 #
 #   horizon-launcher native-build <this port> --instance <instance> --trust-native-code
 #
-# Its `horizon-ctl` (or the exported one, via `launcher-game.sh env measurements`)
+# Its `horizon-ctl` (or the exported one, via `hosted workflow env (gh-slice.sh) measurements`)
 # drives the run.
 set -Eeuo pipefail
 export LC_ALL=C
 
 CLONE=${CLONE:-$(cd "$(dirname "$0")/../../.." && pwd)}
-PORT=$CLONE/ports/measurements
+# Hosted checkout (gh-slice.sh prepare): the port tree is the repo root, one
+# level shallower than the campaign layout, so the campaign path is absent.
+if [ ! -f "$CLONE/ports/measurements/horizon-mod.toml" ]; then
+    CLONE=$(cd "$(dirname "$0")/.." && pwd)
+fi
+PORT=${PORT:-$CLONE}
 CTL=${CTL:-}
 GAME=${GAME:-}
 RES=${RES:-${HORIZON_RES:-/home/adlf/Desktop/horizon/.local/horizon-client/26.3}}
-EVIDENCE=${EVIDENCE:-$CLONE/ports/_shared/evidence/measurements/client-box}
+# Hosted runs pass SHOT_DIR (the workflow exports it as the e2e-shots artifact):
+# frames go there instead of the campaign evidence tree, which does not exist there.
+EVIDENCE=${EVIDENCE:-${SHOT_DIR:-$CLONE/ports/_shared/evidence/measurements/client-box}}
+mkdir -p "$EVIDENCE"
 SOCK=${SOCK:-/tmp/opencode/measurements-e2e.sock}
 COUNTERFACTUAL=${COUNTERFACTUAL:-0}
 SELFTEST=${SELFTEST:-0}
