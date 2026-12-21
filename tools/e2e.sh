@@ -20,17 +20,25 @@
 #
 #   horizon-launcher native-build <this port> --instance <instance> --trust-native-code
 #
-# Its `horizon-ctl` (or the exported one, via `launcher-game.sh env measurements`)
+# Its `horizon-ctl` (or the exported one, via `hosted workflow env (gh-slice.sh) measurements`)
 # drives the run.
 set -Eeuo pipefail
 export LC_ALL=C
 
 CLONE=${CLONE:-$(cd "$(dirname "$0")/../../.." && pwd)}
-PORT=$CLONE/ports/measurements
+# Hosted checkout (gh-slice.sh prepare): the port tree is the repo root, one
+# level shallower than the campaign layout, so the campaign path is absent.
+if [ ! -f "$CLONE/ports/measurements/horizon-mod.toml" ]; then
+    CLONE=$(cd "$(dirname "$0")/.." && pwd)
+fi
+PORT=${PORT:-$CLONE}
 CTL=${CTL:-}
 GAME=${GAME:-}
 RES=${RES:-${HORIZON_RES:-/home/adlf/Desktop/horizon/.local/horizon-client/26.3}}
-EVIDENCE=${EVIDENCE:-$CLONE/ports/_shared/evidence/measurements/client-box}
+# Hosted runs pass SHOT_DIR (the workflow exports it as the e2e-shots artifact):
+# frames go there instead of the campaign evidence tree, which does not exist there.
+EVIDENCE=${EVIDENCE:-${SHOT_DIR:-$CLONE/ports/_shared/evidence/measurements/client-box}}
+mkdir -p "$EVIDENCE"
 SOCK=${SOCK:-/tmp/opencode/measurements-e2e.sock}
 COUNTERFACTUAL=${COUNTERFACTUAL:-0}
 SELFTEST=${SELFTEST:-0}
@@ -1617,7 +1625,7 @@ if [ "$CONFIGURED" = 2 ] && [ "${MEASUREMENTS_SKIP_DIMPREVIEW:-0}" != 1 ]; then
                 || fail "SELFTEST skipped the submits but the endfintwin re-entry frame carries $v $fam pixels (expected < 40; frame: $dimpreview_endfintwin_count)"
         done
         echo "selftest observation (dimpreview): with submit_custom_geometry skipped no frame holds CYAN (preview-control cyan=$dimpreview_pre_cyan; End aim cyan=$dimpreview_stale_cyan; return cyan=$dimpreview_return_cyan; twin cyan=$dimpreview_twin_cyan; distinct End control cyan=$dimpreview_distinct_end_cyan; distinct return cyan=$dimpreview_distinct_cyan; End re-entry cyan=$dimpreview_endreentry_cyan; End-preview twin re-entry cyan=$dimpreview_endpreviewtwin_cyan; End finished control cyan=$dimpreview_endfin_cyan; End-finished Nether centre aim cyan=$dimpreview_endfin_nether_cyan; End-finished re-entry cyan=$dimpreview_endfin_return_cyan; End-finished twin re-entry cyan=$dimpreview_endfintwin_cyan), every other saturated family < 40"
-        echo "FAIL: SELFTEST: the dimpreview draw was skipped and no frame carried CYAN, so the inverted assertion fails as required"
+        echo "FAIL: SELFTEST (selftest, must fail): the dimpreview draw was skipped and no frame carried CYAN, so the inverted assertion fails as required"
         exit 1
     fi
     [ "$dimpreview_pre_cyan" -ge 40 ] \
@@ -2222,7 +2230,7 @@ if [ "$CONFIGURED" = 2 ]; then
                 || fail "SELFTEST skipped the submits but the dimbox post-click twin frame carries $v $fam pixels (expected < 40; frame: $dimbox_twin_count)"
         done
         echo "selftest observation (dimreset+dimbox): with submit_custom_geometry skipped neither dimreset frame holds CYAN (preview cyan=$dimreset_pre_cyan; finished cyan=$dimreset_cyan), the dimbox End frames hold none either (pre-click cyan=$dimbox_stale_cyan; after-click cyan=$dimbox_after_cyan), the Nether return frame holds none (return cyan=$dimbox_return_cyan), and the post-click twin frame holds none (twin cyan=$dimbox_twin_cyan), every other saturated family < 40"
-        echo "FAIL: SELFTEST: the dimreset draw was skipped and no frame carried CYAN, so the inverted assertion fails as required"
+        echo "FAIL: SELFTEST (selftest, must fail): the dimreset draw was skipped and no frame carried CYAN, so the inverted assertion fails as required"
         exit 1
     fi
     [ "$dimreset_pre_cyan" -ge 40 ] \
@@ -2487,7 +2495,7 @@ if [ "$CONFIGURED" = 2 ]; then
                 || fail "SELFTEST skipped the submits but the nether finished frame carries $v $fam pixels (expected < 40; frame: $nether_count)"
         done
         echo "selftest observation (nether): with submit_custom_geometry skipped neither frame holds CYAN (preview cyan=$nether_pre_cyan; finished cyan=$nether_cyan), every other saturated family < 40"
-        echo "FAIL: SELFTEST: the nether draw was skipped and no frame carried CYAN, so the inverted assertion fails as required"
+        echo "FAIL: SELFTEST (selftest, must fail): the nether draw was skipped and no frame carried CYAN, so the inverted assertion fails as required"
         exit 1
     fi
     [ "$nether_pre_cyan" -ge 40 ] \
@@ -3297,7 +3305,7 @@ if [ "$CONFIGURED" = 2 ]; then
                 || fail "SELFTEST skipped the submits but the overworldpreview twin frame carries $v $fam pixels (expected < 40; frame: $owprev_twin_count)"
         done
         echo "selftest observation (allnegative + overworldfinished + overworldpreview): with submit_custom_geometry skipped no frame holds RED (preview red=$allneg_pre_red; finished red=$allneg_red; overworldfinished control red=$owfin_control_red; End away red=$owfin_end_red cyan=$owfin_end_cyan; Overworld return red=$owfin_return_red; twin re-entry red=$owfin_twin_red; overworldpreview End away red=$owprev_end_red cyan=$owprev_end_cyan; overworldpreview return red=$owprev_return_red; overworldpreview twin red=$owprev_twin_red), every other saturated family < 40"
-        echo "FAIL: SELFTEST: the allnegative draw was skipped and no frame carried RED, so the inverted assertion fails as required"
+        echo "FAIL: SELFTEST (selftest, must fail): the allnegative draw was skipped and no frame carried RED, so the inverted assertion fails as required"
         exit 1
     fi
     [ "$allneg_pre_red" -ge 40 ] \
@@ -3606,7 +3614,7 @@ if [ "$CONFIGURED" = 2 ]; then
                 || fail "SELFTEST skipped the submits but the negfaraway finished frame carries $v $fam pixels (expected < 40; frame: $negfar_count)"
         done
         echo "selftest observation (negfaraway): with submit_custom_geometry skipped neither frame holds PURPLE (preview purple=$negfar_pre_purple; finished purple=$negfar_purple), every other saturated family < 40"
-        echo "FAIL: SELFTEST: the negfaraway draw was skipped and no frame carried PURPLE, so the inverted assertion fails as required"
+        echo "FAIL: SELFTEST (selftest, must fail): the negfaraway draw was skipped and no frame carried PURPLE, so the inverted assertion fails as required"
         exit 1
     fi
     [ "$negfar_pre_purple" -ge 40 ] \
@@ -3841,7 +3849,7 @@ if [ "$CONFIGURED" = 2 ]; then
                 || fail "SELFTEST skipped the submits but the faraway finished frame carries $v $fam pixels (expected < 40; frame: $far_count)"
         done
         echo "selftest observation (faraway): with submit_custom_geometry skipped neither frame holds PURPLE (preview purple=$far_pre_purple; finished purple=$far_purple), every other saturated family < 40"
-        echo "FAIL: SELFTEST: the faraway draw was skipped and no frame carried PURPLE, so the inverted assertion fails as required"
+        echo "FAIL: SELFTEST (selftest, must fail): the faraway draw was skipped and no frame carried PURPLE, so the inverted assertion fails as required"
         exit 1
     fi
     [ "$far_pre_purple" -ge 40 ] \
@@ -4086,7 +4094,7 @@ if [ "$CONFIGURED" = 2 ]; then
                 || fail "SELFTEST skipped the submits but the build-ceiling finished frame carries $v $fam pixels (expected < 40; frame: $ceil_count)"
         done
         echo "selftest observation (build-ceiling): with submit_custom_geometry skipped neither frame holds GREEN (preview green=$ceil_pre_green; finished green=$ceil_green), every other saturated family < 40"
-        echo "FAIL: SELFTEST: the build-ceiling draw was skipped and no frame carried GREEN, so the inverted assertion fails as required"
+        echo "FAIL: SELFTEST (selftest, must fail): the build-ceiling draw was skipped and no frame carried GREEN, so the inverted assertion fails as required"
         exit 1
     fi
     [ "$ceil_pre_green" -ge 40 ] \
@@ -4320,7 +4328,7 @@ if [ "$CONFIGURED" = 2 ]; then
                 || fail "SELFTEST skipped the submits but the world-minimum finished frame carries $v $fam pixels (expected < 40; frame: $wmin_count)"
         done
         echo "selftest observation (world-minimum): with submit_custom_geometry skipped neither frame holds LIME (preview lime=$wmin_pre_lime; finished lime=$wmin_lime), every other saturated family < 40"
-        echo "FAIL: SELFTEST: the world-minimum draw was skipped and no frame carried LIME, so the inverted assertion fails as required"
+        echo "FAIL: SELFTEST (selftest, must fail): the world-minimum draw was skipped and no frame carried LIME, so the inverted assertion fails as required"
         exit 1
     fi
     [ "$wmin_pre_lime" -ge 40 ] \
@@ -4548,7 +4556,7 @@ if [ "$CONFIGURED" = 2 ]; then
                 || fail "SELFTEST skipped the submits but the negative-Y finished frame carries $v $fam pixels (expected < 40; frame: $negy_count)"
         done
         echo "selftest observation (negative-Y): with submit_custom_geometry skipped neither frame holds CYAN (preview cyan=$negy_pre_cyan; finished cyan=$negy_cyan), every other saturated family < 40"
-        echo "FAIL: SELFTEST: the negative-Y draw was skipped and no frame carried CYAN, so the inverted assertion fails as required"
+        echo "FAIL: SELFTEST (selftest, must fail): the negative-Y draw was skipped and no frame carried CYAN, so the inverted assertion fails as required"
         exit 1
     fi
     [ "$negy_pre_cyan" -ge 40 ] \
@@ -4731,7 +4739,7 @@ if [ "$CONFIGURED" = 2 ]; then
                 || fail "SELFTEST skipped the submits but the negative finished frame carries $v $fam pixels (expected < 40; frame: $neg_count)"
         done
         echo "selftest observation (negative): with submit_custom_geometry skipped neither frame holds LIME (preview lime=$neg_pre_lime; finished lime=$neg_lime), every other saturated family < 40"
-        echo "FAIL: SELFTEST: the negative draw was skipped and no frame carried LIME, so the inverted assertion fails as required"
+        echo "FAIL: SELFTEST (selftest, must fail): the negative draw was skipped and no frame carried LIME, so the inverted assertion fails as required"
         exit 1
     fi
     [ "$neg_pre_lime" -ge 40 ] \
@@ -4937,7 +4945,7 @@ if [ "$CONFIGURED" = 2 ]; then
                 || fail "SELFTEST skipped the submits but the mixed-sign finished frame carries $v $fam pixels (expected < 40; frame: $mix_count)"
         done
         echo "selftest observation (mixed-sign): with submit_custom_geometry skipped neither frame holds GREEN (preview green=$mix_pre_green; finished green=$mix_green), every other saturated family < 40"
-        echo "FAIL: SELFTEST: the mixed-sign draw was skipped and no frame carried GREEN, so the inverted assertion fails as required"
+        echo "FAIL: SELFTEST (selftest, must fail): the mixed-sign draw was skipped and no frame carried GREEN, so the inverted assertion fails as required"
         exit 1
     fi
     [ "$mix_pre_green" -ge 40 ] \
@@ -5084,7 +5092,7 @@ if [ "$CONFIGURED" = 2 ]; then
                 || fail "SELFTEST skipped the submits but the reversed finished frame carries $v $fam pixels (expected < 40; frame: $rev_count)"
         done
         echo "selftest observation (reversed): with submit_custom_geometry skipped neither frame holds GREEN (preview green=$rev_pre_green; finished green=$rev_green), every other saturated family < 40"
-        echo "FAIL: SELFTEST: the reversed draw was skipped and no frame carried GREEN, so the inverted assertion fails as required"
+        echo "FAIL: SELFTEST (selftest, must fail): the reversed draw was skipped and no frame carried GREEN, so the inverted assertion fails as required"
         exit 1
     fi
     [ "$rev_pre_green" -ge 40 ] \
@@ -5274,7 +5282,7 @@ if [ "$CONFIGURED" = 2 ]; then
                 || fail "SELFTEST skipped the submits but the diagonal finished frame carries $v $fam pixels (expected < 40; frame: $diag_count)"
         done
         echo "selftest observation (diagonal): with submit_custom_geometry skipped neither frame holds GREEN (preview green=$diag_pre_green; finished green=$diag_green), every other saturated family < 40"
-        echo "FAIL: SELFTEST: the diagonal draw was skipped and no frame carried GREEN, so the inverted assertion fails as required"
+        echo "FAIL: SELFTEST (selftest, must fail): the diagonal draw was skipped and no frame carried GREEN, so the inverted assertion fails as required"
         exit 1
     fi
     [ "$diag_pre_green" -ge 40 ] \
@@ -5401,7 +5409,7 @@ if [ "$CONFIGURED" = 2 ]; then
             && [ "$vert_magenta" -lt 40 ] && [ "$vert_pink" -lt 40 ] && [ "$vert_green" -lt 40 ] \
             || fail "SELFTEST skipped the submits but the vertical frames still carry box colours (preview magenta=$vert_pre_magenta pink=$vert_pre_pink green=$vert_pre_green; finished magenta=$vert_magenta pink=$vert_pink green=$vert_green): the counter is not measuring the draw"
         echo "selftest observation (vertical): with submit_custom_geometry skipped neither frame holds MAGENTA (preview magenta=$vert_pre_magenta pink=$vert_pre_pink green=$vert_pre_green; finished magenta=$vert_magenta pink=$vert_pink green=$vert_green)"
-        echo "FAIL: SELFTEST: the vertical draw was skipped and no frame carried MAGENTA, so the inverted assertion fails as required"
+        echo "FAIL: SELFTEST (selftest, must fail): the vertical draw was skipped and no frame carried MAGENTA, so the inverted assertion fails as required"
         exit 1
     fi
     [ "$vert_pre_magenta" -ge 40 ] \
@@ -5576,7 +5584,7 @@ if [ "$CONFIGURED" = 2 ]; then
         [ "$rt1_pink" -lt 40 ] && [ "$rt1_green" -lt 40 ] && [ "$st_pink" -lt 40 ] && [ "$st_green" -lt 40 ] && [ "$hid_pink" -lt 40 ] && [ "$hid_green" -lt 40 ] && [ "$rt2_green" -lt 40 ] && [ "$rt2_pink" -lt 40 ] \
             || fail "SELFTEST skipped the submits but the retarget+starthide+skyhide frames still carry preview colours (frame1 pink=$rt1_pink green=$rt1_green; start-hide pink=$st_pink green=$st_green; sky-hide pink=$hid_pink green=$hid_green; frame2 green=$rt2_green pink=$rt2_pink): the counter is not measuring the draw"
         echo "selftest observation (preview-retarget+starthide+skyhide): with submit_custom_geometry skipped no frame holds its dye (frame1 pink=$rt1_pink green=$rt1_green; start-hide pink=$st_pink green=$st_green; sky-hide pink=$hid_pink green=$hid_green; frame2 green=$rt2_green pink=$rt2_pink)"
-        echo "FAIL: SELFTEST: the preview-retarget+starthide+skyhide draw was skipped and no frame carried its dye, so the inverted assertion fails as required"
+        echo "FAIL: SELFTEST (selftest, must fail): the preview-retarget+starthide+skyhide draw was skipped and no frame carried its dye, so the inverted assertion fails as required"
         exit 1
     fi
     [ "$rt1_pink" -ge 40 ] \
@@ -5687,7 +5695,7 @@ if [ "$CONFIGURED" = 2 ]; then
         [ "$fp_light_blue" -lt 40 ] && [ "$fp_pink" -lt 40 ] \
             || fail "SELFTEST skipped the submits but the finished+preview frame still carries box colours (light_blue=$fp_light_blue pink=$fp_pink): the counter is not measuring the draw"
         echo "selftest observation (finished+preview): with submit_custom_geometry skipped the frame holds neither family (light_blue=$fp_light_blue pink=$fp_pink)"
-        echo "FAIL: SELFTEST: the finished+preview draw was skipped and neither LIGHT_BLUE nor PINK appeared, so the inverted assertion fails as required"
+        echo "FAIL: SELFTEST (selftest, must fail): the finished+preview draw was skipped and neither LIGHT_BLUE nor PINK appeared, so the inverted assertion fails as required"
         exit 1
     fi
     [ "$fp_light_blue" -ge 40 ] \
@@ -5776,7 +5784,7 @@ if [ "$CONFIGURED" = 2 ]; then
         [ "$twobox_light_blue" -lt 40 ] && [ "$twobox_green" -lt 40 ] \
             || fail "SELFTEST skipped the submits but the two-box frame still carries box colours (light_blue=$twobox_light_blue green=$twobox_green): the counter is not measuring the draw"
         echo "selftest observation (two-box): with submit_custom_geometry skipped the two-box frame holds neither family (light_blue=$twobox_light_blue green=$twobox_green)"
-        echo "FAIL: SELFTEST: the two-box draw was skipped and neither LIGHT_BLUE nor GREEN appeared, so the inverted assertion fails as required"
+        echo "FAIL: SELFTEST (selftest, must fail): the two-box draw was skipped and neither LIGHT_BLUE nor GREEN appeared, so the inverted assertion fails as required"
         exit 1
     fi
     [ "$twobox_light_blue" -ge 40 ] \
@@ -5818,7 +5826,7 @@ if [ "$SELFTEST" = 1 ]; then
         && [ "$preview_pink" -lt 40 ] && [ "$preview_light_blue" -lt 40 ] \
         || fail "SELFTEST skipped the draw but the preview frame still carries box colours (yellow=$preview_yellow magenta=$preview_magenta red=$preview_red pink=$preview_pink light_blue=$preview_light_blue): the counter is not measuring the draw"
     echo "selftest observation: with submit_custom_geometry skipped the preview frame holds no box colour (yellow=$preview_yellow magenta=$preview_magenta red=$preview_red pink=$preview_pink light_blue=$preview_light_blue)"
-    echo "FAIL: SELFTEST: the preview draw was skipped and no box colour appeared, so the inverted assertion fails as required"
+    echo "FAIL: SELFTEST (selftest, must fail): the preview draw was skipped and no box colour appeared, so the inverted assertion fails as required"
     exit 1
 fi
 if [ "$CONFIGURED" = 1 ]; then
@@ -5889,7 +5897,7 @@ if [ "$SELFTEST" = 1 ]; then
     # earlier `PASS:` won, reporting "PASS with EXIT:1" (2026-12-09). The inverted leg prints
     # the campaign's `FAIL:` form: it means "the inverted assertion held", and stays EXIT:1.
     echo "selftest observation: with submit_custom_geometry skipped the frame holds no box colour (yellow=$yellow magenta=$magenta red=$red)"
-    echo "FAIL: SELFTEST: the draw was skipped and no box colour appeared, so the inverted assertion fails as required"
+    echo "FAIL: SELFTEST (selftest, must fail): the draw was skipped and no box colour appeared, so the inverted assertion fails as required"
     exit 1
 fi
 
