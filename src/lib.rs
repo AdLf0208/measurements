@@ -16,10 +16,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use mod_api::{
-    ClientHost, ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent, CrosshairTarget, Hooks,
-    HostSide, InteractionResult, ItemPart, PlayerLoggedOutEvent, PlayerRef, PlayerTickPostEvent,
-    RegisterConfigsEvent, Registrar, RegistrationContext, ServerHost, ServerTickEvent,
-    ServerTickPhase, SubmitCustomGeometryEvent, Text, UseOnEvent, WorldDepth, WorldLine, WorldText,
+    ClientDisconnectingEvent, ClientHost, ConfigKind, ConfigLoadingEvent, ConfigReloadingEvent,
+    CrosshairTarget, Hooks, HostSide, InteractionResult, ItemPart, PlayerLoggedOutEvent, PlayerRef,
+    PlayerTickPostEvent, RegisterConfigsEvent, Registrar, RegistrationContext, ServerHost,
+    ServerTickEvent, ServerTickPhase, SubmitCustomGeometryEvent, Text, UseOnEvent, WorldDepth,
+    WorldLine, WorldText,
 };
 
 use runtime::{DrawConfig, Outcome, Point, Session, axis_labels, is_tape_measure, readout};
@@ -80,17 +81,14 @@ struct State {
 }
 
 impl State {
-    /// Apply one click in `dimension` to both halves of a player's sessions
-    /// and return the server session's outcome (the action-bar line).
+    /// Apply one click in `dimension` to the server half of a player's sessions
+    /// and return its outcome (the action-bar line).
     ///
-    /// Both sessions are dimension-scoped: a click in another dimension
-    /// than the session's starts clean, on the server half (the readout)
-    /// and on the client half (the drawn box) alike -- clearing only the
-    /// server left the client mirror to complete the stale cross-dimension
-    /// measurement and draw it in the new dimension (the dimreset slice).
-    /// The client half draws from its own copy of the session, recorded
-    /// here from the same click, so the box on screen matches the line in
-    /// the action bar; a committed click ends the preview.
+    /// Both halves are dimension-scoped: a click in another dimension
+    /// than the session's starts clean, here and in [`State::draw_click`]
+    /// alike -- clearing only the server left the client mirror to complete
+    /// the stale cross-dimension measurement and draw it in the new
+    /// dimension (the dimreset slice).
     fn apply_click(&mut self, uuid: u128, dimension: &str, at: Point, sneaking: bool) -> Outcome {
         let held = self
             .players
@@ -99,24 +97,27 @@ impl State {
                 dimension: dimension.to_owned(),
                 session: Session::new(),
             });
-        let mut dimension_changed = false;
         if held.dimension != dimension {
             held.dimension = dimension.to_owned();
             held.session.clear();
-            dimension_changed = true;
         }
-        let reply = held.session.click(at, sneaking);
+        held.session.click(at, sneaking)
+    }
+
+    /// The same click on the client that made it: the box it draws. The client keeps its own copy
+    /// of the session, so a guest sees their box as the host does; a committed click ends the
+    /// preview.
+    fn draw_click(&mut self, uuid: u128, dimension: &str, at: Point, sneaking: bool) {
         let drawn = self.client.entry(uuid).or_insert_with(|| ClientBoxes {
             dimension: dimension.to_owned(),
             session: Session::new(),
         });
-        if dimension_changed {
+        if drawn.dimension != dimension {
             drawn.dimension = dimension.to_owned();
             drawn.session.clear();
         }
         drawn.session.click(at, sneaking);
         drawn.session.preview(None);
-        reply
     }
 }
 
@@ -211,6 +212,12 @@ impl Hooks for Mod {
     /// (`ClientClass.java:19-25`).
     fn player_logged_out(&self, _host: &mut dyn ServerHost, event: &mut PlayerLoggedOutEvent<'_>) {
         lock(&self.state).players.remove(&event.player);
+    }
+
+    /// The client leaves a world: its boxes stay there. They are keyed by the player and the
+    /// dimension, which the next world has too.
+    fn client_disconnecting(&self, _host: &dyn ClientHost, _event: &mut ClientDisconnectingEvent) {
+        lock(&self.state).client.clear();
     }
 
     /// The end of a running server tick: forget players who left. `player_logged_out` covers
@@ -389,18 +396,29 @@ struct TapeMeasure {
 #[mod_api::horizon_part]
 impl ItemPart for TapeMeasure {
     fn use_on(&self, host: HostSide<'_>, event: &mut UseOnEvent<'_>) -> Option<InteractionResult> {
-        let HostSide::Server(host) = host else {
-            // The readout is the server's alone: a client prediction would print it twice.
-            return None;
+        let host = match host {
+            HostSide::Server(host) => host,
+            HostSide::Client(host) => {
+                // The readout is the server's alone; the box is this client's. The answer ends the
+                // click: without it the client went on and placed the off hand's block.
+                let sneaking = host.player(event.player)?.entity().is_shift_key_down(host);
+                let dimension = host.dimension().to_string();
+                let at = Point::from_array(event.pos);
+                lock(&self.state).draw_click(
+                    event.player,
+                    &dimension,
+                    at,
+                    sneaking.unwrap_or_default(),
+                );
+                return Some(InteractionResult::Consume);
+            }
         };
         let player = host.player(event.player)?;
         // The dimension is the session's; a click in another one starts clean.
         let dimension = player.dimension(host)?.to_string();
         let sneaking = player.entity().is_shift_key_down(host).unwrap_or_default();
         let at = Point::from_array(event.pos);
-        // Only the pure call runs under the lock; the action bar below is game work. The
-        // client mirror recorded by `apply_click` is what a single-player process then
-        // submits from `submit_custom_geometry`.
+        // Only the pure call runs under the lock; the action bar below is game work.
         let outcome = lock(&self.state).apply_click(player.uuid(), &dimension, at, sneaking);
         let _ = player.action_bar(host, Text::literal(readout(&outcome)));
         Some(InteractionResult::SuccessServer)
@@ -410,6 +428,12 @@ impl ItemPart for TapeMeasure {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// One click as both sides hear it.
+    fn click(state: &mut State, dimension: &str, at: Point) -> Outcome {
+        state.draw_click(7, dimension, at, false);
+        state.apply_click(7, dimension, at, false)
+    }
 
     #[test]
     fn the_selected_hotbar_slot_is_the_main_hand() {
@@ -445,12 +469,12 @@ mod tests {
         let mut state = State::default();
         let end_a = Point::new(100, 64, 100);
         assert_eq!(
-            state.apply_click(7, "minecraft:the_end", end_a, false),
+            click(&mut state, "minecraft:the_end", end_a),
             Outcome::Started { at: end_a }
         );
         let na = Point::new(-100, 1, -100);
         assert_eq!(
-            state.apply_click(7, "minecraft:the_nether", na, false),
+            click(&mut state, "minecraft:the_nether", na),
             Outcome::Started { at: na },
             "the server session must start clean in the new dimension"
         );
@@ -469,7 +493,7 @@ mod tests {
         assert_eq!(boxes[0].centre, [-102.0, 2.5, -102.0], "boxes: {boxes:?}");
         assert_eq!(boxes[0].lengths, [6, 3, 6], "boxes: {boxes:?}");
         assert_eq!(boxes[0].seed(), 0x8071_4ebd_0770_3359, "boxes: {boxes:?}");
-        let finished = state.apply_click(7, "minecraft:the_nether", nb, false);
+        let finished = click(&mut state, "minecraft:the_nether", nb);
         assert_eq!(
             readout(&finished),
             "Distance: 7.3 blocks (X: 5, Y: 2, Z: 5)"
@@ -488,8 +512,16 @@ mod tests {
         // own dimension (`MeasurementBox.java:85-86`) -- while the
         // session itself stays intact for a return to the Nether.
         let mut state = State::default();
-        state.apply_click(7, "minecraft:the_nether", Point::new(-100, 1, -100), false);
-        state.apply_click(7, "minecraft:the_nether", Point::new(-105, 3, -105), false);
+        click(
+            &mut state,
+            "minecraft:the_nether",
+            Point::new(-100, 1, -100),
+        );
+        click(
+            &mut state,
+            "minecraft:the_nether",
+            Point::new(-105, 3, -105),
+        );
         {
             let drawn = &state.client[&7];
             assert_eq!(drawn.dimension, "minecraft:the_nether");
@@ -509,7 +541,7 @@ mod tests {
         }
         // The tag follows the clicks: a click in the End retags (and, per
         // the dimreset slice, clears the finished Nether box).
-        state.apply_click(7, "minecraft:the_end", Point::new(100, 64, 100), false);
+        click(&mut state, "minecraft:the_end", Point::new(100, 64, 100));
         let drawn = &state.client[&7];
         assert_eq!(drawn.dimension, "minecraft:the_end");
         assert!(draws_in(drawn, "minecraft:the_end"));
